@@ -343,6 +343,9 @@ class QuanLyHopDong:
         revenue = sum((h.doanh_thu for h in self.danh_sach))
         return {'so_hop_dong': len(self.danh_sach), 'tong_chi_phi': cost, 'tong_doanh_thu': revenue, 'so_hop_dong_lo': sum((1 for h in self.danh_sach if h.roi() < 0)), 'roi_tong': (revenue - cost) / cost * 100 if cost else None}
 
+    def hop_dong_lo(self) -> list[HopDong]:
+        return [h for h in self.danh_sach if h.roi() < 0]
+
 def linear_search(items: list, ma: str, attribute: str='ma_hd') -> int:
     """Tim kiem tuyen tinh: vi tri dau tien, hoac -1 neu khong thay."""
     for index, item in enumerate(items):
