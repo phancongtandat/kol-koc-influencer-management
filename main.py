@@ -257,10 +257,142 @@ class TroLyAo:
     pass
 
 class GiaoDien:
+    KOL_COLS = ('ma_kol', 'ten', 'loai', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'phan_hang')
+    HD_COLS = ('ma_hd', 'ma_kol', 'ten_chien_dich', 'chi_phi', 'doanh_thu', 'so_don_hang', 'luot_tuong_tac', 'roi')
 
-    def __init__(self, root):
+    def __init__(self, root, quan_ly_kol: QuanLyKOL, quan_ly_hd: QuanLyHopDong, tro_ly: TroLyAo):
+        import tkinter as tk
+        from tkinter import ttk
+        self.tk, self.ttk = (tk, ttk)
         self.root = root
-        self.root.title('Quan ly KOL/KOC')
+        self.ql_kol = quan_ly_kol
+        self.ql_hd = quan_ly_hd
+        self.tro_ly = tro_ly
+        root.title('Quản lý KOL/KOC và Influencer Marketing')
+        root.geometry('1160x780')
+        root.minsize(900, 640)
+        self._style()
+        notebook = ttk.Notebook(root)
+        notebook.pack(fill='both', expand=True, padx=10, pady=10)
+        self.tabs = {}
+        for title in ('KOL/KOC', 'Hợp đồng', 'Phân tích & Gợi ý', 'Trợ lý ảo'):
+            frame = ttk.Frame(notebook, padding=10)
+            notebook.add(frame, text=title)
+            self.tabs[title] = frame
+        self._kol_tab()
+        self._hd_tab()
+        self._analytics_tab()
+        self._assistant_tab()
+        self.refresh_all()
+
+    def _style(self):
+        theme = self.ttk.Style()
+        if 'clam' in theme.theme_names():
+            theme.theme_use('clam')
+        theme.configure('Treeview', rowheight=26)
+        theme.configure('TButton', padding=5)
+
+    def _form(self, parent, specs, start_row=0):
+        fields = {}
+        for index, (key, label, default) in enumerate(specs):
+            row, col = divmod(index, 4)
+            group = self.ttk.Frame(parent)
+            group.grid(row=start_row + row, column=col, padx=4, pady=4, sticky='ew')
+            self.ttk.Label(group, text=label).pack(anchor='w')
+            entry = self.ttk.Entry(group, width=22)
+            entry.pack(fill='x')
+            if default:
+                entry.insert(0, default)
+            fields[key] = entry
+        for col in range(4):
+            parent.columnconfigure(col, weight=1)
+        return fields
+
+    def _tree(self, parent, cols, height=12):
+        wrapper = self.ttk.Frame(parent)
+        wrapper.pack(fill='both', expand=True, pady=8)
+        tree = self.ttk.Treeview(wrapper, columns=cols, show='headings', height=height)
+        names = {'ma_kol': 'Mã KOL', 'ma_hd': 'Mã HĐ', 'ten': 'Tên', 'loai': 'Loại', 'nen_tang': 'Nền tảng', 'linh_vuc': 'Lĩnh vực', 'so_nguoi_theo_doi': 'Followers', 'gia_booking': 'Giá booking', 'phan_hang': 'Phân hạng', 'ten_chien_dich': 'Chiến dịch', 'chi_phi': 'Chi phí', 'doanh_thu': 'Doanh thu', 'so_don_hang': 'Đơn hàng', 'luot_tuong_tac': 'Tương tác', 'roi': 'ROI (%)'}
+        for col in cols:
+            tree.heading(col, text=names.get(col, col))
+            tree.column(col, minwidth=85, width=130, stretch=True)
+        yscroll = self.ttk.Scrollbar(wrapper, orient='vertical', command=tree.yview)
+        xscroll = self.ttk.Scrollbar(wrapper, orient='horizontal', command=tree.xview)
+        tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
+        tree.grid(row=0, column=0, sticky='nsew')
+        yscroll.grid(row=0, column=1, sticky='ns')
+        xscroll.grid(row=1, column=0, sticky='ew')
+        wrapper.rowconfigure(0, weight=1)
+        wrapper.columnconfigure(0, weight=1)
+        return tree
+
+    def _button_row(self, parent, buttons):
+        row = self.ttk.Frame(parent)
+        row.pack(fill='x', pady=7)
+        for title, command in buttons:
+            self.ttk.Button(row, text=title, command=command).pack(side='left', padx=3)
+
+    def _safe(self, callback: Callable, success=''):
+        from tkinter import messagebox
+        try:
+            callback()
+            self.refresh_all()
+            if success:
+                messagebox.showinfo('Thành công', success, parent=self.root)
+        except (DuLieuLoi, ValueError, OSError) as exc:
+            messagebox.showerror('Lỗi dữ liệu', str(exc), parent=self.root)
+        except Exception as exc:
+            messagebox.showerror('Lỗi ứng dụng', str(exc), parent=self.root)
+
+    def _kol_tab(self):
+        frame = self.tabs['KOL/KOC']
+        form = self.ttk.LabelFrame(frame, text='Thông tin KOL/KOC', padding=8)
+        form.pack(fill='x')
+        self.kol_fields = self._form(form, (('ma_kol', 'Mã KOL', ''), ('ten', 'Tên', ''), ('loai', 'Loại (KOL/KOC)', 'KOL'), ('nen_tang', 'Nền tảng', 'TikTok'), ('linh_vuc', 'Lĩnh vực', ''), ('so_nguoi_theo_doi', 'Followers', '0'), ('gia_booking', 'Giá booking', '0')))
+        self.kol_search = self.tk.StringVar()
+        self._button_row(frame, (('Thêm', lambda: self._safe(self._add_kol, 'Đã thêm KOL/KOC.')), ('Sửa', lambda: self._safe(self._edit_kol, 'Đã cập nhật KOL/KOC.')), ('Xóa', lambda: self._safe(self._delete_kol, 'Đã xóa KOL/KOC.')), ('Làm mới', self.refresh_all)))
+        filter_row = self.ttk.Frame(frame)
+        filter_row.pack(fill='x')
+        self.ttk.Label(filter_row, text='Tìm mã, tên, nền tảng, lĩnh vực:').pack(side='left')
+        self.ttk.Entry(filter_row, textvariable=self.kol_search, width=26).pack(side='left', padx=5)
+        self.ttk.Button(filter_row, text='Tìm', command=self.refresh_kol).pack(side='left')
+        self.ttk.Button(filter_row, text='Giá tăng', command=lambda: self._safe(lambda: self.ql_kol.sap_xep('gia_booking'))).pack(side='left', padx=4)
+        self.ttk.Button(filter_row, text='Người theo dõi giảm dần', command=lambda: self._safe(lambda: self.ql_kol.sap_xep('so_nguoi_theo_doi', True))).pack(side='left')
+        self.kol_tree = self._tree(frame, self.KOL_COLS)
+        self.kol_tree.bind('<<TreeviewSelect>>', self._select_kol)
+
+    def _kol_object(self):
+        f = self.kol_fields
+        return KOL(f['ma_kol'].get(), f['ten'].get(), f['nen_tang'].get(), f['linh_vuc'].get(), f['so_nguoi_theo_doi'].get(), f['gia_booking'].get(), f['loai'].get())
+
+    def _add_kol(self):
+        self.ql_kol.them(self._kol_object())
+
+    def _edit_kol(self):
+        kol = self._kol_object()
+        self.ql_kol.sua(kol.ma_kol, kol)
+
+    def _delete_kol(self):
+        from tkinter import messagebox
+        ma = self.kol_fields['ma_kol'].get().strip()
+        if not messagebox.askyesno('Xác nhận', f'Bạn có chắc muốn xóa KOL/KOC {ma}?', parent=self.root):
+            return
+        self.ql_kol.xoa(ma, self.ql_hd)
+
+    def _select_kol(self, _event=None):
+        selected = self.kol_tree.selection()
+        if not selected:
+            return
+        kol = self.ql_kol.tim(self.kol_tree.item(selected[0], 'values')[0])
+        if kol:
+            for key, entry in self.kol_fields.items():
+                entry.delete(0, 'end')
+                entry.insert(0, str(getattr(kol, key)))
+
+    def refresh_kol(self):
+        self.kol_tree.delete(*self.kol_tree.get_children())
+        for kol in self.ql_kol.tim_kiem(self.kol_search.get()):
+            self.kol_tree.insert('', 'end', values=(kol.ma_kol, kol.ten, kol.loai, kol.nen_tang, kol.linh_vuc, kol.so_nguoi_theo_doi, kol.gia_booking, kol.phan_hang()))
 
 def main():
     import tkinter as tk
