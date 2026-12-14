@@ -253,8 +253,49 @@ def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=
         kols[j + 1] = current
     return kols
 
+def _normalize(s: str) -> str:
+    text = unicodedata.normalize('NFD', s.lower())
+    text = ''.join((c for c in text if unicodedata.category(c) != 'Mn'))
+    return text.replace('đ', 'd')
+
 class TroLyAo:
-    pass
+
+    def __init__(self, quan_ly_kol: QuanLyKOL, quan_ly_hd: QuanLyHopDong):
+        self.quan_ly_kol = quan_ly_kol
+        self.quan_ly_hd = quan_ly_hd
+
+    def xu_ly_lenh(self, lenh: str) -> str:
+        original = lenh.strip()
+        if not original:
+            return 'Vui lòng nhập hoặc nói câu lệnh.'
+        normalized = _normalize(original)
+        if any((t in normalized for t in ('hop dong lo', 'hop dong am', 'roi am', 'chien dich lo'))):
+            bad = self.quan_ly_hd.hop_dong_lo()
+            return 'Các hợp đồng lỗ: ' + ', '.join((f'{h.ma_hd} ({_percent(h.roi())})' for h in bad)) if bad else 'Không có hợp đồng lỗ.'
+        if any((t in normalized for t in ('ngan sach', 'goi y', 'de xuat'))):
+            match = re.search('(\\d[\\d.,]*)\\s*(trieu|tr|nghin|ngan|k)?', normalized)
+            if not match:
+                return 'Vui lòng cho biết ngân sách bằng số, ví dụ: gợi ý 3 triệu.'
+            number, unit = match.groups()
+            try:
+                amount = float(number.replace(',', '.'))
+                if number.count('.') > 1 or re.fullmatch('\\d{1,3}(\\.\\d{3})+', number):
+                    amount = float(number.replace('.', ''))
+                amount *= {'trieu': 1000000, 'tr': 1000000, 'nghin': 1000, 'ngan': 1000, 'k': 1000}.get(unit, 1)
+                suggestions = self.quan_ly_kol.goi_y(int(amount))
+            except (ValueError, DuLieuLoi):
+                return 'Ngân sách không hợp lệ.'
+            if not suggestions:
+                return 'Không có KOL/KOC phù hợp với ngân sách.'
+            return 'Gợi ý: ' + '; '.join((f'{k.ten}, gia {_money(k.gia_booking)}' for k in suggestions[:5]))
+        if any((t in normalized for t in ('tim kol', 'tim koc', 'tim kiem', 'thong tin kol', 'tra cuu'))):
+            search = re.sub('^(hay |giup toi |cho toi )?', '', normalized)
+            search = re.sub('^(tim kiem|tim kol|tim koc|tim|tra cuu|thong tin kol)\\s*', '', search).strip()
+            if not search:
+                return 'Vui lòng nói tên hoặc mã KOL cần tìm.'
+            found = [k for k in self.quan_ly_kol.danh_sach if search in _normalize(k.ten) or search in _normalize(k.ma_kol)]
+            return 'Tìm thấy: ' + '; '.join((str(k) for k in found[:5])) if found else 'Không tìm thấy KOL/KOC.'
+        return 'Không hiểu câu lệnh. Hãy thử: tìm KOL An Nguyen, hợp đồng lỗ, gợi ý 3 triệu.'
 
 class GiaoDien:
     KOL_COLS = ('ma_kol', 'ten', 'loai', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'phan_hang')
