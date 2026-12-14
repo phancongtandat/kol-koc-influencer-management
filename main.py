@@ -163,6 +163,16 @@ class HopDong:
     def __str__(self) -> str:
         return f'{self.ma_hd} - {self.ten_chien_dich} ({self.ma_kol})'
 
+    def to_line(self) -> str:
+        return '|'.join(map(str, (self.ma_hd, self.ma_kol, self.ten_chien_dich, self.chi_phi, self.doanh_thu, self.so_don_hang, self.luot_tuong_tac)))
+
+    @staticmethod
+    def from_line(line: str) -> 'HopDong':
+        f = line.split('|')
+        if len(f) != 7:
+            raise DuLieuLoi('Dong hop dong phai co 7 truong.')
+        return HopDong(*f)
+
 class QuanLyKOL:
 
     def __init__(self, path: Path=KOL_FILE):
@@ -252,7 +262,34 @@ class QuanLyKOL:
         return sorted(result, key=lambda row: (row[1] is None, -(row[1] if row[1] is not None else 0)))
 
 class QuanLyHopDong:
-    pass
+
+    def __init__(self, quan_ly_kol: QuanLyKOL, path: Path=HOPDONG_FILE):
+        self.quan_ly_kol = quan_ly_kol
+        self.path = Path(path)
+        self.danh_sach: list[HopDong] = []
+
+    def _validate_kol(self, hop_dong: HopDong):
+        if not self.quan_ly_kol.tim(hop_dong.ma_kol):
+            raise DuLieuLoi(f'KOL {hop_dong.ma_kol} khong ton tai.')
+
+    def doc_file(self):
+        loaded = []
+        ids = set()
+        for number, line in _load_lines(self.path):
+            try:
+                hd = HopDong.from_line(line)
+                self._validate_kol(hd)
+                if hd.ma_hd in ids:
+                    raise DuLieuLoi('Ma hop dong trung.')
+                ids.add(hd.ma_hd)
+                loaded.append(hd)
+            except DuLieuLoi as exc:
+                raise DuLieuLoi(f'{self.path.name}, dong {number}: {exc}') from exc
+        self.danh_sach = loaded
+        return self.danh_sach
+
+    def ghi_file(self, items: Optional[list[HopDong]]=None):
+        _atomic_write(self.path, [h.to_line() for h in (self.danh_sach if items is None else items)])
 
 def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=False) -> list[KOL]:
     """Insertion Sort on dinh, sua truc tiep danh sach, tra ve chinh danh sach."""
