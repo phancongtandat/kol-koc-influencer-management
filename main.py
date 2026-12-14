@@ -650,10 +650,48 @@ class GiaoDien:
         for h in self.ql_hd.tim_kiem(self.hd_search.get()):
             self.hd_tree.insert('', 'end', values=(h.ma_hd, h.ma_kol, h.ten_chien_dich, h.chi_phi, h.doanh_thu, h.so_don_hang, h.luot_tuong_tac, _percent(h.roi())))
 
+    def _assistant_tab(self):
+        frame = self.tabs['Trợ lý ảo']
+        self.ttk.Label(frame, text='Trợ lý ảo: tích hợp âm thanh ở T18').pack(anchor='w')
+        self.command_var = self.tk.StringVar()
+        self.ttk.Entry(frame, textvariable=self.command_var).pack(fill='x')
+        self._button_row(frame, [('Xử lý lệnh', lambda: self._show_assistant())])
+        self.assistant_output = self.tk.Text(frame, height=14)
+        self.assistant_output.pack(fill='both', expand=True)
+
+    def _show_assistant(self):
+        command = self.command_var.get()
+        response = self.tro_ly.xu_ly_lenh(command)
+        self.assistant_output.insert('end', f'Bạn: {command}\nTrợ lý: {response}\n\n')
+
+    def refresh_all(self):
+        self.refresh_kol()
+        self.refresh_hd()
+        data = self.ql_hd.thong_ke()
+        self.stats_var.set(f"KOL/KOC: {len(self.ql_kol.danh_sach)}  |  Hợp đồng: {data['so_hop_dong']}  |  Hợp đồng lỗ: {data['so_hop_dong_lo']}  |  ROI tổng: {_percent(data['roi_tong'])}")
+
 def main():
-    import tkinter as tk
-    root = tk.Tk()
-    GiaoDien(root)
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+    except ImportError:
+        print('Chưa cài Tkinter. Vui lòng dùng Python có hỗ trợ Tkinter để mở giao diện.')
+        return
+    try:
+        quan_ly_kol = QuanLyKOL()
+        quan_ly_kol.doc_file()
+        quan_ly_hd = QuanLyHopDong(quan_ly_kol)
+        quan_ly_hd.doc_file()
+        tro_ly = TroLyAo(quan_ly_kol, quan_ly_hd)
+    except DuLieuLoi as exc:
+        print(f'Lỗi khi khởi động: {exc}')
+        return
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        print(f'Không mở được giao diện Tkinter: {exc}')
+        return
+    GiaoDien(root, quan_ly_kol, quan_ly_hd, tro_ly)
     root.mainloop()
 if __name__ == '__main__':
     main()
