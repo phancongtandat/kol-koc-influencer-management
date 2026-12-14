@@ -1,0 +1,10 @@
+KOL01|An Nguyen|KOC|TikTok|Lam dep|5000|500000
+KOL02|Binh Tran|KOL|Instagram|Am thuc|50000|3000000
+KOL03|Chi Le|KOL|YouTube|Cong nghe|200000|15000000
+KOL04|Dung Pham|KOC|TikTok|Thoi trang|9800|900000
+KOL05|Ha Vo|KOL|Facebook|Gia dung|145000|6000000
+KOL06|Khanh Ho|KOL|TikTok|The thao|86000|2800000
+KOL07|Linh Mai|KOC|Instagram|Lam dep|13500|1200000
+KOL08|Minh Phan|KOL|YouTube|Giao duc|680000|22000000
+KOL09|Ngoc Do|KOC|Facebook|Am thuc|7800|700000
+KOL10|Quoc Vu|KOL|TikTok|Giai tri|2300000|90000000
