@@ -602,6 +602,54 @@ class GiaoDien:
             lines.append(f'{kol.ma_kol} | {kol.ten} | {kol.nen_tang} | {kol.linh_vuc} | {_money(kol.gia_booking)}')
         self._write_analytics('\n'.join(lines))
 
+    def _hd_tab(self):
+        frame = self.tabs['Hợp đồng']
+        form = self.ttk.LabelFrame(frame, text='Thông tin hợp đồng', padding=8)
+        form.pack(fill='x')
+        self.hd_fields = self._form(form, (('ma_hd', 'Mã hợp đồng', ''), ('ma_kol', 'Mã KOL', ''), ('ten_chien_dich', 'Chiến dịch', ''), ('chi_phi', 'Chi phí', '1'), ('doanh_thu', 'Doanh thu', '0'), ('so_don_hang', 'Số đơn hàng', '0'), ('luot_tuong_tac', 'Lượt tương tác', '0')))
+        self._button_row(frame, (('Thêm', lambda: self._safe(self._add_hd, 'Đã thêm hợp đồng.')), ('Sửa', lambda: self._safe(self._edit_hd, 'Đã sửa hợp đồng.')), ('Xóa', lambda: self._safe(self._delete_hd, 'Đã xóa hợp đồng.')), ('Làm mới', self.refresh_all)))
+        filter_row = self.ttk.Frame(frame)
+        filter_row.pack(fill='x')
+        self.ttk.Label(filter_row, text='Tìm mã HĐ, mã KOL, chiến dịch:').pack(side='left')
+        self.hd_search = self.tk.StringVar()
+        self.ttk.Entry(filter_row, textvariable=self.hd_search, width=27).pack(side='left', padx=5)
+        self.ttk.Button(filter_row, text='Tìm', command=self.refresh_hd).pack(side='left')
+        self.hd_tree = self._tree(frame, self.HD_COLS)
+        self.hd_tree.bind('<<TreeviewSelect>>', self._select_hd)
+
+    def _hd_object(self):
+        f = self.hd_fields
+        return HopDong(*(f[key].get() for key in ('ma_hd', 'ma_kol', 'ten_chien_dich', 'chi_phi', 'doanh_thu', 'so_don_hang', 'luot_tuong_tac')))
+
+    def _add_hd(self):
+        self.ql_hd.them(self._hd_object())
+
+    def _edit_hd(self):
+        obj = self._hd_object()
+        self.ql_hd.sua(obj.ma_hd, obj)
+
+    def _delete_hd(self):
+        from tkinter import messagebox
+        ma = self.hd_fields['ma_hd'].get().strip()
+        if not messagebox.askyesno('Xác nhận', f'Bạn có chắc muốn xóa hợp đồng {ma}?', parent=self.root):
+            return
+        self.ql_hd.xoa(ma)
+
+    def _select_hd(self, _event=None):
+        selected = self.hd_tree.selection()
+        if not selected:
+            return
+        obj = self.ql_hd.tim(self.hd_tree.item(selected[0], 'values')[0])
+        if obj:
+            for key, entry in self.hd_fields.items():
+                entry.delete(0, 'end')
+                entry.insert(0, str(getattr(obj, key)))
+
+    def refresh_hd(self):
+        self.hd_tree.delete(*self.hd_tree.get_children())
+        for h in self.ql_hd.tim_kiem(self.hd_search.get()):
+            self.hd_tree.insert('', 'end', values=(h.ma_hd, h.ma_kol, h.ten_chien_dich, h.chi_phi, h.doanh_thu, h.so_don_hang, h.luot_tuong_tac, _percent(h.roi())))
+
 def main():
     import tkinter as tk
     root = tk.Tk()
