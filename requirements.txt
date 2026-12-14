@@ -1,0 +1,2 @@
+# Them cac thu vien giong noi khi T17/T18 duoc trien khai.
+# Tkinter va unittest thuong duoc cung cap cung Python.
