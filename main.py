@@ -291,6 +291,21 @@ class QuanLyHopDong:
     def ghi_file(self, items: Optional[list[HopDong]]=None):
         _atomic_write(self.path, [h.to_line() for h in (self.danh_sach if items is None else items)])
 
+    def tim(self, ma_hd: str) -> Optional[HopDong]:
+        i = linear_search(self.danh_sach, ma_hd)
+        return self.danh_sach[i] if i >= 0 else None
+
+    def tim_kiem(self, keyword: str) -> list[HopDong]:
+        key = keyword.strip().casefold()
+        return [h for h in self.danh_sach if any((key in v.casefold() for v in (h.ma_hd, h.ma_kol, h.ten_chien_dich)))]
+
+def linear_search(items: list, ma: str, attribute: str='ma_hd') -> int:
+    """Tim kiem tuyen tinh: vi tri dau tien, hoac -1 neu khong thay."""
+    for index, item in enumerate(items):
+        if getattr(item, attribute) == ma:
+            return index
+    return -1
+
 def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=False) -> list[KOL]:
     """Insertion Sort on dinh, sua truc tiep danh sach, tra ve chinh danh sach."""
     if tieu_chi not in ('gia_booking', 'so_nguoi_theo_doi'):
