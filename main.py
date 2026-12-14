@@ -55,6 +55,33 @@ def _money(n: Optional[float]) -> str:
 def _percent(n: Optional[float]) -> str:
     return 'Khong xac dinh' if n is None else f'{n:.2f}%'
 
+def _atomic_write(path: Path, rows: Iterable[str]) -> None:
+    """Ghi file tam roi thay the, tranh mat file cu neu ghi bi loi."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', delete=False, dir=str(path.parent), prefix='.tmp_', suffix='.txt') as output:
+            temporary = Path(output.name)
+            for row in rows:
+                output.write(row + '\n')
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    except OSError as exc:
+        raise DuLieuLoi(f'Khong the ghi file {path.name}: {exc}') from exc
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+def _load_lines(path: Path) -> list[str]:
+    try:
+        with path.open('r', encoding='utf-8-sig') as handle:
+            return [(number, raw.strip()) for number, raw in enumerate(handle, 1) if raw.strip()]
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeError) as exc:
+        raise DuLieuLoi(f'Khong the doc {path.name}: {exc}') from exc
+
 @dataclass
 class KOL:
     ma_kol: str
@@ -101,6 +128,16 @@ class KOL:
         except KeyError as exc:
             raise DuLieuLoi(f'Thieu truong {exc.args[0]}.') from exc
 
+    def to_line(self) -> str:
+        return '|'.join(map(str, (self.ma_kol, self.ten, self.loai, self.nen_tang, self.linh_vuc, self.so_nguoi_theo_doi, self.gia_booking)))
+
+    @staticmethod
+    def from_line(line: str) -> 'KOL':
+        f = line.split('|')
+        if len(f) != 7:
+            raise DuLieuLoi('Dong KOL phai co 7 truong.')
+        return KOL(f[0], f[1], f[3], f[4], f[5], f[6], f[2])
+
     def __str__(self) -> str:
         return f'{self.ma_kol} - {self.ten} ({self.loai}, {self.phan_hang()})'
 
@@ -109,7 +146,28 @@ class HopDong:
     pass
 
 class QuanLyKOL:
-    pass
+
+    def __init__(self, path: Path=KOL_FILE):
+        self.path = Path(path)
+        self.danh_sach: list[KOL] = []
+
+    def doc_file(self):
+        loaded = []
+        ids = set()
+        for number, line in _load_lines(self.path):
+            try:
+                kol = KOL.from_line(line)
+                if kol.ma_kol in ids:
+                    raise DuLieuLoi('Ma KOL trung.')
+                ids.add(kol.ma_kol)
+                loaded.append(kol)
+            except DuLieuLoi as exc:
+                raise DuLieuLoi(f'{self.path.name}, dong {number}: {exc}') from exc
+        self.danh_sach = loaded
+        return self.danh_sach
+
+    def ghi_file(self, items: Optional[list[KOL]]=None):
+        _atomic_write(self.path, [k.to_line() for k in (self.danh_sach if items is None else items)])
 
 class QuanLyHopDong:
     pass
