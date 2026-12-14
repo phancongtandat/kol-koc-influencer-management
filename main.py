@@ -169,6 +169,43 @@ class QuanLyKOL:
     def ghi_file(self, items: Optional[list[KOL]]=None):
         _atomic_write(self.path, [k.to_line() for k in (self.danh_sach if items is None else items)])
 
+    def tim(self, ma_kol: str) -> Optional[KOL]:
+        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
+        return self.danh_sach[i] if i >= 0 else None
+
+    def tim_kiem(self, keyword: str) -> list[KOL]:
+        key = keyword.strip().casefold()
+        return [k for k in self.danh_sach if any((key in v.casefold() for v in (k.ma_kol, k.ten, k.nen_tang, k.linh_vuc, k.loai)))]
+
+    def them(self, kol: KOL):
+        if self.tim(kol.ma_kol):
+            raise DuLieuLoi('Ma KOL da ton tai.')
+        new_items = self.danh_sach + [kol]
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def sua(self, ma_kol: str, kol_moi: KOL):
+        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay KOL can sua.')
+        if kol_moi.ma_kol != ma_kol:
+            raise DuLieuLoi('Khong duoc doi ma KOL; hay sua cac truong khac.')
+        new_items = self.danh_sach.copy()
+        new_items[i] = kol_moi
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def xoa(self, ma_kol: str, quan_ly_hd: Optional['QuanLyHopDong']=None):
+        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay KOL can xoa.')
+        if quan_ly_hd and any((h.ma_kol == ma_kol for h in quan_ly_hd.danh_sach)):
+            raise DuLieuLoi('KOL dang co hop dong. Hay xoa hop dong lien quan truoc.')
+        new_items = self.danh_sach.copy()
+        new_items.pop(i)
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
 class QuanLyHopDong:
     pass
 
