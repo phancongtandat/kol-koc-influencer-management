@@ -1,7 +1,3 @@
-"""KOL/KOC Influencer Management - khung ung dung (T00).
-
-Chuc nang cua cac task T02-T18 se duoc bo sung qua Pull Request rieng.
-"""
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
