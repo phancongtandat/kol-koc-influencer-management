@@ -143,7 +143,25 @@ class KOL:
 
 @dataclass
 class HopDong:
-    pass
+    ma_hd: str
+    ma_kol: str
+    ten_chien_dich: str
+    chi_phi: int
+    doanh_thu: int
+    so_don_hang: int
+    luot_tuong_tac: int
+
+    def __post_init__(self):
+        self.ma_hd = _text(self.ma_hd, 'Ma hop dong')
+        self.ma_kol = _text(self.ma_kol, 'Ma KOL lien ket')
+        self.ten_chien_dich = _text(self.ten_chien_dich, 'Ten chien dich')
+        self.chi_phi = _int(self.chi_phi, 'Chi phi', minimum=1)
+        self.doanh_thu = _int(self.doanh_thu, 'Doanh thu')
+        self.so_don_hang = _int(self.so_don_hang, 'So don hang')
+        self.luot_tuong_tac = _int(self.luot_tuong_tac, 'Luot tuong tac')
+
+    def __str__(self) -> str:
+        return f'{self.ma_hd} - {self.ten_chien_dich} ({self.ma_kol})'
 
 class QuanLyKOL:
 
