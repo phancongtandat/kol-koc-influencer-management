@@ -213,6 +213,26 @@ class QuanLyKOL:
         self.danh_sach = new_items
         return new_items
 
+    def goi_y(self, ngan_sach, nen_tang: str='', linh_vuc: str='') -> list[KOL]:
+        budget = _int(ngan_sach, 'Ngan sach')
+        p = nen_tang.strip().casefold()
+        category = linh_vuc.strip().casefold()
+        matching = [k for k in self.danh_sach if k.gia_booking <= budget and (not p or p in k.nen_tang.casefold()) and (not category or category in k.linh_vuc.casefold())]
+        insertion_sort(matching, 'gia_booking')
+        return matching
+
+    def roi_tong_hop(self, ma_kol: str, quan_ly_hd: 'QuanLyHopDong') -> Optional[float]:
+        contracts = [h for h in quan_ly_hd.danh_sach if h.ma_kol == ma_kol]
+        if not contracts:
+            return None
+        total_cost = sum((h.chi_phi for h in contracts))
+        total_revenue = sum((h.doanh_thu for h in contracts))
+        return (total_revenue - total_cost) / total_cost * 100 if total_cost else None
+
+    def xep_hang(self, quan_ly_hd: 'QuanLyHopDong') -> list[tuple[KOL, Optional[float]]]:
+        result = [(k, self.roi_tong_hop(k.ma_kol, quan_ly_hd)) for k in self.danh_sach]
+        return sorted(result, key=lambda row: (row[1] is None, -(row[1] if row[1] is not None else 0)))
+
 class QuanLyHopDong:
     pass
 
