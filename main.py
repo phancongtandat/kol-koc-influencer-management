@@ -401,6 +401,56 @@ class GiaoDien:
     def refresh_all(self):
         self.refresh_kol()
 
+    def _analytics_tab(self):
+        frame = self.tabs['Phân tích & Gợi ý']
+        top = self.ttk.Frame(frame)
+        top.pack(fill='x')
+        self.stats_var = self.tk.StringVar()
+        self.ttk.Label(top, textvariable=self.stats_var, justify='left').pack(anchor='w', pady=10)
+        self._button_row(top, (('Thống kê & cảnh báo', self.show_stats), ('Xếp hạng ROI theo KOL', self.show_rank)))
+        budget = self.ttk.LabelFrame(frame, text='Gợi ý KOL/KOC theo ngân sách', padding=8)
+        budget.pack(fill='x', pady=10)
+        self.budget_var = self.tk.StringVar(value='3000000')
+        self.platform_var = self.tk.StringVar()
+        self.category_var = self.tk.StringVar()
+        for i, (label, var) in enumerate((('Ngân sách (VND)', self.budget_var), ('Nền tảng (để trống = tất cả)', self.platform_var), ('Lĩnh vực (để trống = tất cả)', self.category_var))):
+            group = self.ttk.Frame(budget)
+            group.grid(row=0, column=i, padx=6, sticky='ew')
+            self.ttk.Label(group, text=label).pack(anchor='w')
+            self.ttk.Entry(group, textvariable=var, width=26).pack()
+        self.ttk.Button(budget, text='Gợi ý', command=lambda: self._safe(self.show_recommend)).grid(row=0, column=3, padx=8)
+        self.analytics_output = self.tk.Text(frame, height=17, wrap='word')
+        self.analytics_output.pack(fill='both', expand=True, pady=8)
+
+    def _write_analytics(self, content: str):
+        self.analytics_output.delete('1.0', 'end')
+        self.analytics_output.insert('end', content)
+
+    def show_stats(self):
+        data = self.ql_hd.thong_ke()
+        detail = [f"Số hợp đồng: {data['so_hop_dong']}", f"Tổng chi phí: {_money(data['tong_chi_phi'])}", f"Tổng doanh thu: {_money(data['tong_doanh_thu'])}", f"ROI tổng: {_percent(data['roi_tong'])}", f"Số hợp đồng lỗ: {data['so_hop_dong_lo']}", '', 'CẢNH BÁO HỢP ĐỒNG LỖ:']
+        bad = self.ql_hd.hop_dong_lo()
+        detail.extend((f'- {h.ma_hd}: {h.ten_chien_dich}, ROI {_percent(h.roi())}' for h in bad))
+        if not bad:
+            detail.append('Không có hợp đồng lỗ.')
+        self._write_analytics('\n'.join(detail))
+
+    def show_rank(self):
+        result = []
+        for number, (kol, roi) in enumerate(self.ql_kol.xep_hang(self.ql_hd), 1):
+            result.append(f'{number}. {kol.ma_kol} - {kol.ten}: ROI {_percent(roi)}')
+        self._write_analytics('XẾP HẠNG KOL THEO ROI TỔNG HỢP\n\n' + ('\n'.join(result) if result else 'Chưa có KOL/KOC.'))
+
+    def show_recommend(self):
+        matches = self.ql_kol.goi_y(self.budget_var.get(), self.platform_var.get(), self.category_var.get())
+        if not matches:
+            self._write_analytics('Không có KOL/KOC phù hợp.')
+            return
+        lines = ['KOL/KOC PHÙ HỢP NGÂN SÁCH', '']
+        for kol in matches:
+            lines.append(f'{kol.ma_kol} | {kol.ten} | {kol.nen_tang} | {kol.linh_vuc} | {_money(kol.gia_booking)}')
+        self._write_analytics('\n'.join(lines))
+
 def main():
     import tkinter as tk
     root = tk.Tk()
