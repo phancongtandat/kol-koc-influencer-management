@@ -206,8 +206,32 @@ class QuanLyKOL:
         self.ghi_file(new_items)
         self.danh_sach = new_items
 
+    def sap_xep(self, tieu_chi: str='gia_booking', giam_dan: bool=False):
+        new_items = self.danh_sach.copy()
+        insertion_sort(new_items, tieu_chi, giam_dan)
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+        return new_items
+
 class QuanLyHopDong:
     pass
+
+def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=False) -> list[KOL]:
+    """Insertion Sort on dinh, sua truc tiep danh sach, tra ve chinh danh sach."""
+    if tieu_chi not in ('gia_booking', 'so_nguoi_theo_doi'):
+        raise DuLieuLoi('Tieu chi sap xep khong hop le.')
+    for i in range(1, len(kols)):
+        current = kols[i]
+        key = getattr(current, tieu_chi)
+        j = i - 1
+        while j >= 0:
+            prior = getattr(kols[j], tieu_chi)
+            if not (prior < key if giam_dan else prior > key):
+                break
+            kols[j + 1] = kols[j]
+            j -= 1
+        kols[j + 1] = current
+    return kols
 
 class TroLyAo:
     pass
