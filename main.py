@@ -258,7 +258,10 @@ class TroLyAo:
 
 class GiaoDien:
 
-    def __init__(self, root):
+    def __init__(self, root, quan_ly_kol: QuanLyKOL, quan_ly_hd: QuanLyHopDong, tro_ly: TroLyAo):
+        import tkinter as tk
+        from tkinter import ttk
+        self.tk, self.ttk = (tk, ttk)
         self.root = root
         self.root.title('Quan ly KOL/KOC')
 
