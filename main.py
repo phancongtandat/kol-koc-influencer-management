@@ -173,6 +173,16 @@ class HopDong:
             raise DuLieuLoi('Dong hop dong phai co 7 truong.')
         return HopDong(*f)
 
+    def roi(self) -> float:
+        return (self.doanh_thu - self.chi_phi) / self.chi_phi * 100
+
+    def cpa(self) -> Optional[float]:
+        return self.chi_phi / self.so_don_hang if self.so_don_hang else None
+
+    def engagement(self, so_follower: int) -> Optional[float]:
+        so_follower = _int(so_follower, 'Followers')
+        return self.luot_tuong_tac / so_follower * 100 if so_follower else None
+
 class QuanLyKOL:
 
     def __init__(self, path: Path=KOL_FILE):
@@ -327,6 +337,11 @@ class QuanLyHopDong:
         new_items.pop(i)
         self.ghi_file(new_items)
         self.danh_sach = new_items
+
+    def thong_ke(self) -> dict:
+        cost = sum((h.chi_phi for h in self.danh_sach))
+        revenue = sum((h.doanh_thu for h in self.danh_sach))
+        return {'so_hop_dong': len(self.danh_sach), 'tong_chi_phi': cost, 'tong_doanh_thu': revenue, 'so_hop_dong_lo': sum((1 for h in self.danh_sach if h.roi() < 0)), 'roi_tong': (revenue - cost) / cost * 100 if cost else None}
 
 def linear_search(items: list, ma: str, attribute: str='ma_hd') -> int:
     """Tim kiem tuyen tinh: vi tri dau tien, hoac -1 neu khong thay."""
