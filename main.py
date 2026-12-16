@@ -1,240 +1,155 @@
-"""Quan ly KOL/KOC - cac thay doi PR theo task. Cac task khac chua duoc tich hop."""
-from __future__ import annotations
+"""HỆ THỐNG QUẢN LÝ KOL/KOC VÀ INFLUENCER MARKETING
+Tiểu luận cuối kỳ - Cấu trúc và Cơ sở dữ liệu
+Giảng viên hướng dẫn: ThS. Hồ Thị Thanh Tuyến
+
+Phân công (theo README của nhóm):
+- Tấn Đạt : T00, T02, T04, T06, T08, T11, T13, T15, T17, T19
+- Tiểu Diệp: T01, T03, T05, T07, T09, T10, T12, T14, T16, T18, T20
+
+Cách chạy:
+- Mở giao diện : python main.py
+- Chạy kiểm thử: python -m unittest discover -s tests -v
+"""
 import os
-import argparse
-import queue
-import re
-import subprocess
 import sys
-import tempfile
-import threading
-import unicodedata
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Callable, Iterable, Optional
-DATA_DIR = Path(__file__).resolve().parent / 'data'
-KOL_FILE = DATA_DIR / 'kol.txt'
-HOPDONG_FILE = DATA_DIR / 'hopdong.txt'
-PLATFORMS = ('TikTok', 'Facebook', 'YouTube', 'Instagram')
 
-class DuLieuLoi(ValueError):
-    """Du lieu khong hop le, can hien thi thong bao cho nguoi dung."""
+try:
+    import tkinter as tk
+    from tkinter import messagebox
+except ImportError:
+    tk = None
 
-def _text(value, name: str) -> str:
-    if not isinstance(value, str):
-        raise DuLieuLoi(f'{name} phai la chuoi.')
-    cleaned = value.strip()
-    if not cleaned:
-        raise DuLieuLoi(f'{name} khong duoc de trong.')
-    if '|' in cleaned or '\n' in cleaned or '\r' in cleaned:
-        raise DuLieuLoi(f'{name} khong duoc chua dau | hoac xuong dong.')
-    return cleaned
 
-def _int(value, name: str, minimum: int=0) -> int:
-    if isinstance(value, bool):
-        raise DuLieuLoi(f'{name} phai la so nguyen.')
-    if isinstance(value, str):
-        value = value.strip()
+# ============================================================
+# T00 - Khung chương trình: đường dẫn file, hằng số | Đạt
+# ============================================================
+THU_MUC = os.path.dirname(os.path.abspath(__file__))
+THU_MUC_DU_LIEU = os.path.join(THU_MUC, "data")
+FILE_KOL = os.path.join(THU_MUC_DU_LIEU, "kol.txt")
+FILE_HOP_DONG = os.path.join(THU_MUC_DU_LIEU, "hopdong.txt")
+DANH_SACH_NEN_TANG = ["TikTok", "Facebook", "YouTube", "Instagram"]
+
+
+# ============================================================
+# T00 - Các hàm kiểm tra và định dạng dữ liệu dùng chung | Đạt
+# (báo lỗi bằng ValueError giống bài giảng xử lý lỗi nhập liệu)
+# ============================================================
+def kiem_tra_chuoi(gia_tri, ten_truong):
+    """Kiểm tra chuỗi không trống và không chứa dấu | (dấu phân cách trong file)."""
+    gia_tri = str(gia_tri).strip()
+    if gia_tri == "":
+        raise ValueError(ten_truong + " không được để trống.")
+    if "|" in gia_tri:
+        raise ValueError(ten_truong + " không được chứa dấu |.")
+    return gia_tri
+
+
+def kiem_tra_so_nguyen(gia_tri, ten_truong, nho_nhat=0):
+    """Chuyển sang số nguyên và kiểm tra giá trị nhỏ nhất."""
+    gia_tri = str(gia_tri).strip()
+    if gia_tri == "":
+        raise ValueError(ten_truong + " không được để trống.")
     try:
-        if isinstance(value, float) and (not value.is_integer()):
-            raise ValueError
-        if isinstance(value, str) and (not re.fullmatch('[+-]?\\d+', value)):
-            raise ValueError
-        n = int(value)
-    except (ValueError, TypeError, OverflowError):
-        raise DuLieuLoi(f'{name} phai la so nguyen.') from None
-    if n < minimum:
-        raise DuLieuLoi(f'{name} phai >= {minimum}.')
-    return n
+        so = int(gia_tri)
+    except ValueError:
+        raise ValueError(ten_truong + " phải là số nguyên.")
+    if so < nho_nhat:
+        raise ValueError(ten_truong + " phải lớn hơn hoặc bằng " + str(nho_nhat) + ".")
+    return so
 
-def _money(n: Optional[float]) -> str:
-    if n is None:
-        return 'Khong xac dinh'
-    return f'{n:,.0f}'.replace(',', '.') + ' đ'
 
-def _percent(n: Optional[float]) -> str:
-    return 'Khong xac dinh' if n is None else f'{n:.2f}%'
+def chuan_hoa_ma(ma):
+    """' k01 ' -> 'K01'"""
+    return str(ma).strip().upper()
 
-def _atomic_write(path: Path, rows: Iterable[str]) -> None:
-    """Ghi file tam roi thay the, tranh mat file cu neu ghi bi loi."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', delete=False, dir=str(path.parent), prefix='.tmp_', suffix='.txt') as output:
-            temporary = Path(output.name)
-            for row in rows:
-                output.write(row + '\n')
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, path)
-    except OSError as exc:
-        raise DuLieuLoi(f'Khong the ghi file {path.name}: {exc}') from exc
-    finally:
-        if temporary is not None and temporary.exists():
-            temporary.unlink()
 
-def _load_lines(path: Path) -> list[str]:
-    try:
-        with path.open('r', encoding='utf-8-sig') as handle:
-            return [(number, raw.strip()) for number, raw in enumerate(handle, 1) if raw.strip()]
-    except FileNotFoundError:
-        return []
-    except (OSError, UnicodeError) as exc:
-        raise DuLieuLoi(f'Khong the doc {path.name}: {exc}') from exc
+def dinh_dang_tien(so_tien):
+    """1500000 -> '1.500.000 đ'"""
+    return f"{so_tien:,}".replace(",", ".") + " đ"
 
-@dataclass
+
+def dinh_dang_so(so):
+    """850000 -> '850.000'"""
+    return f"{so:,}".replace(",", ".")
+
+
+def dinh_dang_phan_tram(gia_tri):
+    if gia_tri is None:
+        return "Không có"
+    return f"{gia_tri:.2f}%"
+
+
+def tao_thu_muc_neu_chua_co(ten_file):
+    thu_muc = os.path.dirname(ten_file)
+    if thu_muc != "" and not os.path.exists(thu_muc):
+        os.makedirs(thu_muc)
+
+
+# ============================================================
+# T02 - Lớp KOL và phân hạng | Đạt
+# ============================================================
 class KOL:
-    ma_kol: str
-    ten: str
-    nen_tang: str
-    linh_vuc: str
-    so_nguoi_theo_doi: int
-    gia_booking: int
-    loai: str = 'KOL'
+    'Lớp lưu thông tin một người ảnh hưởng (KOL hoặc KOC)'
 
-    def __post_init__(self):
-        self.ma_kol = _text(self.ma_kol, 'Ma KOL')
-        self.ten = _text(self.ten, 'Ten')
-        self.nen_tang = _text(self.nen_tang, 'Nen tang')
-        if self.nen_tang.casefold() not in [p.casefold() for p in PLATFORMS]:
-            raise DuLieuLoi('Nen tang phai la TikTok, Facebook, YouTube hoac Instagram.')
-        self.nen_tang = next((p for p in PLATFORMS if p.casefold() == self.nen_tang.casefold()))
-        self.linh_vuc = _text(self.linh_vuc, 'Linh vuc')
-        self.so_nguoi_theo_doi = _int(self.so_nguoi_theo_doi, 'Followers')
-        self.gia_booking = _int(self.gia_booking, 'Gia booking')
-        self.loai = _text(self.loai, 'Loai').upper()
-        if self.loai not in ('KOL', 'KOC'):
-            raise DuLieuLoi('Loai phai la KOL hoac KOC.')
+    def __init__(self, ma_kol, ten, loai, nen_tang, linh_vuc, so_nguoi_theo_doi, gia_booking):
+        self.ma_kol = chuan_hoa_ma(kiem_tra_chuoi(ma_kol, "Mã KOL"))
+        self.ten = kiem_tra_chuoi(ten, "Tên")
 
-    def phan_hang(self) -> str:
+        self.loai = kiem_tra_chuoi(loai, "Loại").upper()
+        if self.loai != "KOL" and self.loai != "KOC":
+            raise ValueError("Loại phải là KOL hoặc KOC.")
+
+        nen_tang = kiem_tra_chuoi(nen_tang, "Nền tảng")
+        self.nen_tang = ""
+        for nt in DANH_SACH_NEN_TANG:
+            if nt.lower() == nen_tang.lower():
+                self.nen_tang = nt
+        if self.nen_tang == "":
+            raise ValueError("Nền tảng phải là TikTok, Facebook, YouTube hoặc Instagram.")
+
+        self.linh_vuc = kiem_tra_chuoi(linh_vuc, "Lĩnh vực")
+        self.so_nguoi_theo_doi = kiem_tra_so_nguyen(so_nguoi_theo_doi, "Số người theo dõi", 0)
+        self.gia_booking = kiem_tra_so_nguyen(gia_booking, "Giá booking", 1)
+
+    def phan_hang(self):
+        """Phân hạng theo số người theo dõi."""
         n = self.so_nguoi_theo_doi
         if n < 10000:
-            return 'Nano'
-        if n < 100000:
-            return 'Micro'
-        if n < 1000000:
-            return 'Macro'
-        return 'Mega'
+            return "Nano"
+        elif n < 100000:
+            return "Micro"
+        elif n < 1000000:
+            return "Macro"
+        else:
+            return "Mega"
 
-    def to_dict(self) -> dict:
-        return vars(self).copy()
+    def to_line(self):
+        """Chuyển đối tượng thành 1 dòng để ghi file."""
+        return (self.ma_kol + "|" + self.ten + "|" + self.loai + "|" + self.nen_tang + "|"
+                + self.linh_vuc + "|" + str(self.so_nguoi_theo_doi) + "|" + str(self.gia_booking))
 
-    @staticmethod
-    def from_dict(data: dict) -> 'KOL':
-        if not isinstance(data, dict):
-            raise DuLieuLoi('Du lieu KOL phai la dictionary.')
-        try:
-            return KOL(**{key: data[key] for key in ('ma_kol', 'ten', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'loai')})
-        except KeyError as exc:
-            raise DuLieuLoi(f'Thieu truong {exc.args[0]}.') from exc
+    def __str__(self):
+        return self.ma_kol + " - " + self.ten + " (" + self.loai + ", " + self.phan_hang() + ")"
 
-    def to_line(self) -> str:
-        return '|'.join(map(str, (self.ma_kol, self.ten, self.loai, self.nen_tang, self.linh_vuc, self.so_nguoi_theo_doi, self.gia_booking)))
 
-    @staticmethod
-    def from_line(line: str) -> 'KOL':
-        f = line.split('|')
-        if len(f) != 7:
-            raise DuLieuLoi('Dong KOL phai co 7 truong.')
-        return KOL(f[0], f[1], f[3], f[4], f[5], f[6], f[2])
-
-    def __str__(self) -> str:
-        return f'{self.ma_kol} - {self.ten} ({self.loai}, {self.phan_hang()})'
-
-@dataclass
+# ============================================================
+# T03 - Lớp HopDong | Diệp (khung, Diệp cài đặt)
+# ============================================================
 class HopDong:
+    'Lớp lưu thông tin một hợp đồng/chiến dịch với KOL - T03 (Diệp) sẽ cài đặt'
     pass
 
-class QuanLyKOL:
 
-    def __init__(self, path: Path=KOL_FILE):
-        self.path = Path(path)
-        self.danh_sach: list[KOL] = []
+# ============================================================
+# T11 - Lớp một dòng trong bảng xếp hạng | Đạt
+# ============================================================
+class DongXepHang:
+    'Một dòng trong bảng xếp hạng KOL theo ROI tổng hợp'
 
-    def doc_file(self):
-        loaded = []
-        ids = set()
-        for number, line in _load_lines(self.path):
-            try:
-                kol = KOL.from_line(line)
-                if kol.ma_kol in ids:
-                    raise DuLieuLoi('Ma KOL trung.')
-                ids.add(kol.ma_kol)
-                loaded.append(kol)
-            except DuLieuLoi as exc:
-                raise DuLieuLoi(f'{self.path.name}, dong {number}: {exc}') from exc
-        self.danh_sach = loaded
-        return self.danh_sach
-
-    def ghi_file(self, items: Optional[list[KOL]]=None):
-        _atomic_write(self.path, [k.to_line() for k in (self.danh_sach if items is None else items)])
-
-    def tim(self, ma_kol: str) -> Optional[KOL]:
-        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
-        return self.danh_sach[i] if i >= 0 else None
-
-    def tim_kiem(self, keyword: str) -> list[KOL]:
-        key = keyword.strip().casefold()
-        return [k for k in self.danh_sach if any((key in v.casefold() for v in (k.ma_kol, k.ten, k.nen_tang, k.linh_vuc, k.loai)))]
-
-    def them(self, kol: KOL):
-        if self.tim(kol.ma_kol):
-            raise DuLieuLoi('Ma KOL da ton tai.')
-        new_items = self.danh_sach + [kol]
-        self.ghi_file(new_items)
-        self.danh_sach = new_items
-
-    def sua(self, ma_kol: str, kol_moi: KOL):
-        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
-        if i == -1:
-            raise DuLieuLoi('Khong tim thay KOL can sua.')
-        if kol_moi.ma_kol != ma_kol:
-            raise DuLieuLoi('Khong duoc doi ma KOL; hay sua cac truong khac.')
-        new_items = self.danh_sach.copy()
-        new_items[i] = kol_moi
-        self.ghi_file(new_items)
-        self.danh_sach = new_items
-
-    def xoa(self, ma_kol: str, quan_ly_hd: Optional['QuanLyHopDong']=None):
-        i = linear_search(self.danh_sach, ma_kol, 'ma_kol')
-        if i == -1:
-            raise DuLieuLoi('Khong tim thay KOL can xoa.')
-        if quan_ly_hd and any((h.ma_kol == ma_kol for h in quan_ly_hd.danh_sach)):
-            raise DuLieuLoi('KOL dang co hop dong. Hay xoa hop dong lien quan truoc.')
-        new_items = self.danh_sach.copy()
-        new_items.pop(i)
-        self.ghi_file(new_items)
-        self.danh_sach = new_items
-
-    def sap_xep(self, tieu_chi: str='gia_booking', giam_dan: bool=False):
-        new_items = self.danh_sach.copy()
-        insertion_sort(new_items, tieu_chi, giam_dan)
-        self.ghi_file(new_items)
-        self.danh_sach = new_items
-        return new_items
-
-    def goi_y(self, ngan_sach, nen_tang: str='', linh_vuc: str='') -> list[KOL]:
-        budget = _int(ngan_sach, 'Ngan sach')
-        p = nen_tang.strip().casefold()
-        category = linh_vuc.strip().casefold()
-        matching = [k for k in self.danh_sach if k.gia_booking <= budget and (not p or p in k.nen_tang.casefold()) and (not category or category in k.linh_vuc.casefold())]
-        insertion_sort(matching, 'gia_booking')
-        return matching
-
-    def roi_tong_hop(self, ma_kol: str, quan_ly_hd: 'QuanLyHopDong') -> Optional[float]:
-        contracts = [h for h in quan_ly_hd.danh_sach if h.ma_kol == ma_kol]
-        if not contracts:
-            return None
-        total_cost = sum((h.chi_phi for h in contracts))
-        total_revenue = sum((h.doanh_thu for h in contracts))
-        return (total_revenue - total_cost) / total_cost * 100 if total_cost else None
-
-    def xep_hang(self, quan_ly_hd: 'QuanLyHopDong') -> list[tuple[KOL, Optional[float]]]:
-        result = [(k, self.roi_tong_hop(k.ma_kol, quan_ly_hd)) for k in self.danh_sach]
-        return sorted(result, key=lambda row: (row[1] is None, -(row[1] if row[1] is not None else 0)))
-
-class QuanLyHopDong:
-    pass
+    def __init__(self, kol, roi_tong_hop, so_hop_dong):
+        self.kol = kol
+        self.roi_tong_hop = roi_tong_hop
+        self.so_hop_dong = so_hop_dong
 
 
 def linear_search(items, value, field):
@@ -243,220 +158,690 @@ def linear_search(items, value, field):
             return index
     return -1
 
-def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=False) -> list[KOL]:
-    """Insertion Sort on dinh, sua truc tiep danh sach, tra ve chinh danh sach."""
-    if tieu_chi not in ('gia_booking', 'so_nguoi_theo_doi'):
-        raise DuLieuLoi('Tieu chi sap xep khong hop le.')
-    for i in range(1, len(kols)):
-        current = kols[i]
-        key = getattr(current, tieu_chi)
+
+# ============================================================
+# T08 - Thuật toán Insertion Sort (sắp xếp chèn) | Đạt
+# ============================================================
+def lay_gia_tri(doi_tuong, tieu_chi):
+    """Lấy giá trị dùng để so sánh khi sắp xếp."""
+    if tieu_chi == "gia_booking":
+        return doi_tuong.gia_booking
+    elif tieu_chi == "so_nguoi_theo_doi":
+        return doi_tuong.so_nguoi_theo_doi
+    elif tieu_chi == "roi":
+        return doi_tuong.tinh_roi()
+    elif tieu_chi == "roi_tong_hop":
+        return doi_tuong.roi_tong_hop
+    else:
+        raise ValueError("Tiêu chí sắp xếp không hợp lệ.")
+
+
+def insertion_sort(danh_sach, tieu_chi, giam_dan=False):
+    """Sắp xếp trực tiếp trên danh sách, giữ nguyên thứ tự các phần tử bằng nhau (ổn định)."""
+    for i in range(1, len(danh_sach)):
+        key_item = danh_sach[i]
+        gia_tri_key = lay_gia_tri(key_item, tieu_chi)
         j = i - 1
         while j >= 0:
-            prior = getattr(kols[j], tieu_chi)
-            if not (prior < key if giam_dan else prior > key):
+            gia_tri_truoc = lay_gia_tri(danh_sach[j], tieu_chi)
+            if giam_dan:
+                can_doi_cho = gia_tri_truoc < gia_tri_key
+            else:
+                can_doi_cho = gia_tri_truoc > gia_tri_key
+            if not can_doi_cho:
                 break
-            kols[j + 1] = kols[j]
+            danh_sach[j + 1] = danh_sach[j]
             j -= 1
-        kols[j + 1] = current
-    return kols
+        danh_sach[j + 1] = key_item
+    return danh_sach
 
-class TroLyAo:
-    pass
 
-class GiaoDien:
-    KOL_COLS = ('ma_kol', 'ten', 'loai', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'phan_hang')
-    HD_COLS = ('ma_hd', 'ma_kol', 'ten_chien_dich', 'chi_phi', 'doanh_thu', 'so_don_hang', 'luot_tuong_tac', 'roi')
+# ============================================================
+# T04/T06/T11 - Lớp QuanLyKOL | Đạt
+# ============================================================
+class QuanLyKOL:
+    'Quản lý danh sách KOL/KOC và file kol.txt'
 
-    def __init__(self, root, quan_ly_kol: QuanLyKOL, quan_ly_hd: QuanLyHopDong, tro_ly: TroLyAo):
-        import tkinter as tk
-        from tkinter import ttk
-        self.tk, self.ttk = (tk, ttk)
-        self.root = root
-        self.ql_kol = quan_ly_kol
-        self.ql_hd = quan_ly_hd
-        self.tro_ly = tro_ly
-        root.title('Quản lý KOL/KOC và Influencer Marketing')
-        root.geometry('1160x780')
-        root.minsize(900, 640)
-        self._style()
-        notebook = ttk.Notebook(root)
-        notebook.pack(fill='both', expand=True, padx=10, pady=10)
-        self.tabs = {}
-        for title in ('KOL/KOC',):
-            frame = ttk.Frame(notebook, padding=10)
-            notebook.add(frame, text=title)
-            self.tabs[title] = frame
-        self._kol_tab()
-        self.refresh_all()
+    def __init__(self, ten_file=FILE_KOL):
+        self.ten_file = ten_file
+        self.danh_sach = []
 
-    def _style(self):
-        theme = self.ttk.Style()
-        if 'clam' in theme.theme_names():
-            theme.theme_use('clam')
-        theme.configure('Treeview', rowheight=26)
-        theme.configure('TButton', padding=5)
-
-    def _form(self, parent, specs, start_row=0):
-        fields = {}
-        for index, (key, label, default) in enumerate(specs):
-            row, col = divmod(index, 4)
-            group = self.ttk.Frame(parent)
-            group.grid(row=start_row + row, column=col, padx=4, pady=4, sticky='ew')
-            self.ttk.Label(group, text=label).pack(anchor='w')
-            entry = self.ttk.Entry(group, width=22)
-            entry.pack(fill='x')
-            if default:
-                entry.insert(0, default)
-            fields[key] = entry
-        for col in range(4):
-            parent.columnconfigure(col, weight=1)
-        return fields
-
-    def _tree(self, parent, cols, height=12):
-        wrapper = self.ttk.Frame(parent)
-        wrapper.pack(fill='both', expand=True, pady=8)
-        tree = self.ttk.Treeview(wrapper, columns=cols, show='headings', height=height)
-        names = {'ma_kol': 'Mã KOL', 'ma_hd': 'Mã HĐ', 'ten': 'Tên', 'loai': 'Loại', 'nen_tang': 'Nền tảng', 'linh_vuc': 'Lĩnh vực', 'so_nguoi_theo_doi': 'Followers', 'gia_booking': 'Giá booking', 'phan_hang': 'Phân hạng', 'ten_chien_dich': 'Chiến dịch', 'chi_phi': 'Chi phí', 'doanh_thu': 'Doanh thu', 'so_don_hang': 'Đơn hàng', 'luot_tuong_tac': 'Tương tác', 'roi': 'ROI (%)'}
-        for col in cols:
-            tree.heading(col, text=names.get(col, col))
-            tree.column(col, minwidth=85, width=130, stretch=True)
-        yscroll = self.ttk.Scrollbar(wrapper, orient='vertical', command=tree.yview)
-        xscroll = self.ttk.Scrollbar(wrapper, orient='horizontal', command=tree.xview)
-        tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
-        tree.grid(row=0, column=0, sticky='nsew')
-        yscroll.grid(row=0, column=1, sticky='ns')
-        xscroll.grid(row=1, column=0, sticky='ew')
-        wrapper.rowconfigure(0, weight=1)
-        wrapper.columnconfigure(0, weight=1)
-        return tree
-
-    def _button_row(self, parent, buttons):
-        row = self.ttk.Frame(parent)
-        row.pack(fill='x', pady=7)
-        for title, command in buttons:
-            self.ttk.Button(row, text=title, command=command).pack(side='left', padx=3)
-
-    def _safe(self, callback: Callable, success=''):
-        from tkinter import messagebox
+    # ---------------- T04 - Đọc/ghi kol.txt | Đạt ----------------
+    def doc_file(self):
+        """Đọc file, bỏ qua dòng lỗi. Trả về danh sách thông báo lỗi (rỗng nếu không có lỗi)."""
+        self.danh_sach = []
+        thong_bao_loi = []
+        ten = os.path.basename(self.ten_file)
         try:
-            callback()
-            self.refresh_all()
-            if success:
-                messagebox.showinfo('Thành công', success, parent=self.root)
-        except (DuLieuLoi, ValueError, OSError) as exc:
-            messagebox.showerror('Lỗi dữ liệu', str(exc), parent=self.root)
-        except Exception as exc:
-            messagebox.showerror('Lỗi ứng dụng', str(exc), parent=self.root)
+            file = open(self.ten_file, "r", encoding="utf-8")
+        except FileNotFoundError:
+            thong_bao_loi.append("Không tìm thấy file " + ten + ".")
+            return thong_bao_loi
+        except OSError:
+            thong_bao_loi.append("Không thể mở file " + ten + ".")
+            return thong_bao_loi
 
-    def _kol_tab(self):
-        frame = self.tabs['KOL/KOC']
-        form = self.ttk.LabelFrame(frame, text='Thông tin KOL/KOC', padding=8)
-        form.pack(fill='x')
-        self.kol_fields = self._form(form, (('ma_kol', 'Mã KOL', ''), ('ten', 'Tên', ''), ('loai', 'Loại (KOL/KOC)', 'KOL'), ('nen_tang', 'Nền tảng', 'TikTok'), ('linh_vuc', 'Lĩnh vực', ''), ('so_nguoi_theo_doi', 'Followers', '0'), ('gia_booking', 'Giá booking', '0')))
-        self.kol_search = self.tk.StringVar()
-        self._button_row(frame, (('Thêm', lambda: self._safe(self._add_kol, 'Đã thêm KOL/KOC.')), ('Sửa', lambda: self._safe(self._edit_kol, 'Đã cập nhật KOL/KOC.')), ('Xóa', lambda: self._safe(self._delete_kol, 'Đã xóa KOL/KOC.')), ('Làm mới', self.refresh_all)))
-        filter_row = self.ttk.Frame(frame)
-        filter_row.pack(fill='x')
-        self.ttk.Label(filter_row, text='Tìm mã, tên, nền tảng, lĩnh vực:').pack(side='left')
-        self.ttk.Entry(filter_row, textvariable=self.kol_search, width=26).pack(side='left', padx=5)
-        self.ttk.Button(filter_row, text='Tìm', command=self.refresh_kol).pack(side='left')
-        self.ttk.Button(filter_row, text='Giá tăng', command=lambda: self._safe(lambda: self.ql_kol.sap_xep('gia_booking'))).pack(side='left', padx=4)
-        self.ttk.Button(filter_row, text='Người theo dõi giảm dần', command=lambda: self._safe(lambda: self.ql_kol.sap_xep('so_nguoi_theo_doi', True))).pack(side='left')
-        self.kol_tree = self._tree(frame, self.KOL_COLS)
-        self.kol_tree.bind('<<TreeviewSelect>>', self._select_kol)
+        so_dong = 0
+        try:
+            for dong in file:
+                so_dong += 1
+                dong = dong.strip()
+                if dong == "":
+                    continue
+                truong = dong.split("|")
+                try:
+                    if len(truong) != 7:
+                        raise ValueError("phải có đúng 7 thông tin.")
+                    kol = KOL(truong[0], truong[1], truong[2], truong[3], truong[4], truong[5], truong[6])
+                    if linear_search(self.danh_sach, kol.ma_kol, "ma_kol") != -1:
+                        raise ValueError("mã " + kol.ma_kol + " bị trùng.")
+                    self.danh_sach.append(kol)
+                except ValueError as loi:
+                    thong_bao_loi.append(ten + " dòng " + str(so_dong) + ": " + str(loi))
+        except UnicodeDecodeError:
+            thong_bao_loi.append("File " + ten + " không đúng định dạng UTF-8, không đọc được.")
+        file.close()
+        return thong_bao_loi
 
-    def _kol_object(self):
-        f = self.kol_fields
-        return KOL(f['ma_kol'].get(), f['ten'].get(), f['nen_tang'].get(), f['linh_vuc'].get(), f['so_nguoi_theo_doi'].get(), f['gia_booking'].get(), f['loai'].get())
+    def ghi_file(self):
+        try:
+            tao_thu_muc_neu_chua_co(self.ten_file)
+            file = open(self.ten_file, "w", encoding="utf-8")
+            for kol in self.danh_sach:
+                file.write(kol.to_line() + "\n")
+            file.close()
+        except OSError:
+            raise ValueError("Không thể ghi file " + os.path.basename(self.ten_file) + ".")
 
-    def _add_kol(self):
-        self.ql_kol.them(self._kol_object())
+    # ---------------- T06 - CRUD KOL/KOC | Đạt ----------------
+    def tim_theo_ma(self, ma_kol):
+        vi_tri = linear_search(self.danh_sach, chuan_hoa_ma(ma_kol), "ma_kol")
+        if vi_tri == -1:
+            return None
+        return self.danh_sach[vi_tri]
 
-    def _edit_kol(self):
-        kol = self._kol_object()
-        self.ql_kol.sua(kol.ma_kol, kol)
+    def them(self, kol):
+        if linear_search(self.danh_sach, kol.ma_kol, "ma_kol") != -1:
+            raise ValueError("Mã KOL " + kol.ma_kol + " đã tồn tại.")
+        self.danh_sach.append(kol)
+        self.ghi_file()
 
-    def _delete_kol(self):
-        from tkinter import messagebox
-        ma = self.kol_fields['ma_kol'].get().strip()
-        if not messagebox.askyesno('Xác nhận', f'Bạn có chắc muốn xóa KOL/KOC {ma}?', parent=self.root):
+    def sua(self, kol_moi):
+        """Sửa theo mã KOL (không cho đổi mã)."""
+        vi_tri = linear_search(self.danh_sach, kol_moi.ma_kol, "ma_kol")
+        if vi_tri == -1:
+            raise ValueError("Không tìm thấy KOL có mã " + kol_moi.ma_kol + " để sửa.")
+        self.danh_sach[vi_tri] = kol_moi
+        self.ghi_file()
+
+    def xoa(self, ma_kol, ql_hop_dong):
+        ma_kol = chuan_hoa_ma(ma_kol)
+        if ma_kol == "":
+            raise ValueError("Vui lòng nhập mã KOL cần xóa.")
+        vi_tri = linear_search(self.danh_sach, ma_kol, "ma_kol")
+        if vi_tri == -1:
+            raise ValueError("Không tìm thấy KOL có mã " + ma_kol + " để xóa.")
+        if len(ql_hop_dong.loc_theo_kol(ma_kol)) > 0:
+            raise ValueError("KOL " + ma_kol + " đang có hợp đồng. Hãy xóa hợp đồng liên quan trước.")
+        self.danh_sach.pop(vi_tri)
+        self.ghi_file()
+
+    def tim_kiem(self, tu_khoa, nen_tang=""):
+        """Tìm tuyến tính theo nhiều tiêu chí: từ khóa (mã, tên, loại, lĩnh vực) và nền tảng."""
+        tu_khoa = bo_dau(tu_khoa.strip())
+        nen_tang = nen_tang.strip().lower()
+        ket_qua = []
+        for kol in self.danh_sach:
+            khop_tu_khoa = (tu_khoa == "" or tu_khoa in bo_dau(kol.ma_kol) or tu_khoa in bo_dau(kol.ten)
+                            or tu_khoa in bo_dau(kol.loai) or tu_khoa in bo_dau(kol.linh_vuc))
+            khop_nen_tang = (nen_tang == "" or nen_tang == kol.nen_tang.lower())
+            if khop_tu_khoa and khop_nen_tang:
+                ket_qua.append(kol)
+        return ket_qua
+
+    # ---------------- T08 - Sắp xếp KOL | Đạt ----------------
+    def sap_xep(self, tieu_chi, giam_dan=False):
+        insertion_sort(self.danh_sach, tieu_chi, giam_dan)
+        return self.danh_sach
+
+    # ---------------- T11 - Gợi ý và xếp hạng KOL/KOC | Đạt ----------------
+    def goi_y(self, ngan_sach, nen_tang="", linh_vuc=""):
+        """Gợi ý KOL có giá booking trong ngân sách, ưu tiên nhiều người theo dõi."""
+        ngan_sach = kiem_tra_so_nguyen(ngan_sach, "Ngân sách", 1)
+        nen_tang = nen_tang.strip().lower()
+        linh_vuc = bo_dau(linh_vuc.strip())
+        ket_qua = []
+        for kol in self.danh_sach:
+            if kol.gia_booking > ngan_sach:
+                continue
+            if nen_tang != "" and nen_tang != kol.nen_tang.lower():
+                continue
+            if linh_vuc != "" and linh_vuc not in bo_dau(kol.linh_vuc):
+                continue
+            ket_qua.append(kol)
+        insertion_sort(ket_qua, "so_nguoi_theo_doi", True)
+        return ket_qua
+
+    def xep_hang_theo_roi(self, ql_hop_dong):
+        """Xếp hạng KOL theo ROI tổng hợp giảm dần. KOL chưa có hợp đồng đứng cuối."""
+        co_roi = []
+        chua_co = []
+        for kol in self.danh_sach:
+            cac_hop_dong = ql_hop_dong.loc_theo_kol(kol.ma_kol)
+            roi = ql_hop_dong.roi_tong_hop(kol.ma_kol)
+            dong = DongXepHang(kol, roi, len(cac_hop_dong))
+            if roi is None:
+                chua_co.append(dong)
+            else:
+                co_roi.append(dong)
+        insertion_sort(co_roi, "roi_tong_hop", True)
+        return co_roi + chua_co
+
+
+# ============================================================
+# T05/T07/T10/T12 - Lớp QuanLyHopDong | Diệp (khung, Diệp cài đặt)
+# Các phương thức dưới đây là giao diện để phần của Đạt gọi tới,
+# tạm trả về giá trị rỗng cho đến khi Diệp cài đặt.
+# ============================================================
+class QuanLyHopDong:
+    'Quản lý danh sách hợp đồng và file hopdong.txt'
+
+    def __init__(self, ql_kol, ten_file=FILE_HOP_DONG):
+        self.ql_kol = ql_kol
+        self.ten_file = ten_file
+        self.danh_sach = []
+
+    def doc_file(self):          # T05 - Diệp
+        return []
+
+    def loc_theo_kol(self, ma_kol):   # T10 - Diệp
+        return []
+
+    def roi_tong_hop(self, ma_kol):   # T10 - Diệp
+        return None
+
+    def thong_ke(self):          # T10 - Diệp
+        return {"so_hop_dong": 0, "tong_chi_phi": 0, "tong_doanh_thu": 0,
+                "roi_tong": None, "so_hop_dong_lo": 0}
+
+    def hop_dong_lo(self):       # T12 - Diệp
+        return []
+
+
+# ============================================================
+# T17 - Chuẩn hóa câu tiếng Việt (bỏ dấu) và đọc số tiền | Đạt
+# ============================================================
+CHU_CO_DAU = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"
+CHU_KHONG_DAU = "a" * 17 + "e" * 11 + "i" * 5 + "o" * 17 + "u" * 11 + "y" * 5 + "d"
+
+
+def bo_dau(chuoi):
+    """Chuyển về chữ thường không dấu: 'Gợi Ý' -> 'goi y'."""
+    chuoi = chuoi.lower()
+    ket_qua = ""
+    for ky_tu in chuoi:
+        vi_tri = CHU_CO_DAU.find(ky_tu)
+        if vi_tri >= 0:
+            ket_qua += CHU_KHONG_DAU[vi_tri]
+        else:
+            ket_qua += ky_tu
+    return ket_qua
+
+
+def doc_so_tien(cac_tu):
+    """Tìm số tiền trong câu: '3 triệu', '3tr', '500k', '2,5 triệu', '3.000.000'."""
+    for i in range(len(cac_tu)):
+        tu = cac_tu[i]
+        he_so = 1
+        if tu.endswith("trieu"):
+            he_so = 1000000
+            tu = tu[:-5]
+        elif tu.endswith("tr"):
+            he_so = 1000000
+            tu = tu[:-2]
+        elif tu.endswith("k"):
+            he_so = 1000
+            tu = tu[:-1]
+        if tu == "" or not tu[0].isdigit():
+            continue
+
+        # Đơn vị viết tách rời: "3 triệu", "500 nghìn"
+        if he_so == 1 and i + 1 < len(cac_tu):
+            tu_sau = cac_tu[i + 1]
+            if tu_sau == "trieu" or tu_sau == "tr" or tu_sau == "cu":
+                he_so = 1000000
+            elif tu_sau == "nghin" or tu_sau == "ngan" or tu_sau == "k":
+                he_so = 1000
+
+        # Phân biệt dấu ngăn cách hàng nghìn (3.000.000) và số thập phân (2,5)
+        cac_phan = tu.replace(",", ".").split(".")
+        la_hang_nghin = len(cac_phan) > 1
+        for phan in cac_phan[1:]:
+            if len(phan) != 3:
+                la_hang_nghin = False
+        if la_hang_nghin:
+            so_chuoi = "".join(cac_phan)
+        else:
+            so_chuoi = tu.replace(",", ".")
+        try:
+            return int(float(so_chuoi) * he_so)
+        except ValueError:
+            continue
+    return None
+
+
+# ============================================================
+# T17/T18 - Lớp TroLyAo: xử lý lệnh, nghe và nói | Đạt / Diệp
+# ============================================================
+class TroLyAo:
+    'Trợ lý ảo nhận lệnh bằng văn bản hoặc giọng nói'
+
+    def __init__(self, ql_kol, ql_hop_dong):
+        self.ql_kol = ql_kol
+        self.ql_hop_dong = ql_hop_dong
+        self.cau_tra_loi_cuoi = ""
+
+    # ---------------- T17 - Xử lý lệnh NLP (dựa trên từ khóa) | Đạt ----------------
+    def xu_ly_lenh(self, cau_lenh):
+        tra_loi = self.phan_tich_lenh(cau_lenh)
+        self.cau_tra_loi_cuoi = tra_loi
+        return tra_loi
+
+    def phan_tich_lenh(self, cau_lenh):
+        cau_lenh = cau_lenh.strip()
+        if cau_lenh == "":
+            return "Vui lòng nhập hoặc nói câu lệnh."
+        cau = bo_dau(cau_lenh)
+        for dau in "?!;:":
+            cau = cau.replace(dau, " ")
+        cac_tu = cau.split()
+        cau = " " + " ".join(cac_tu) + " "
+
+        # Lệnh 1: Cảnh báo hợp đồng lỗ
+        if ("lo" in cac_tu or " roi am " in cau) and (" hop dong " in cau or " chien dich " in cau or "roi" in cac_tu):
+            return self.lenh_hop_dong_lo()
+        # Lệnh 2: Gợi ý KOL theo ngân sách
+        if " goi y " in cau or " de xuat " in cau or " ngan sach " in cau:
+            return self.lenh_goi_y(cac_tu, cau)
+        # Lệnh 3: Thống kê tổng quan
+        if " thong ke " in cau or " tong quan " in cau or " doanh thu " in cau or " roi tong " in cau:
+            return self.lenh_thong_ke()
+        # Lệnh 4: Xếp hạng KOL theo ROI
+        if " xep hang " in cau or " top " in cau or " hieu qua nhat " in cau or " tot nhat " in cau:
+            return self.lenh_xep_hang()
+        # Lệnh 5: Tìm KOL/KOC
+        if "tim" in cac_tu or " tra cuu " in cau or " thong tin " in cau:
+            return self.lenh_tim_kol(cac_tu)
+        # Chào hỏi, hướng dẫn
+        if " xin chao " in cau or " chao " in cau or " hello " in cau or " huong dan " in cau:
+            return ("Xin chào! Tôi có thể: tìm KOL, gợi ý KOL theo ngân sách, "
+                    "cảnh báo hợp đồng lỗ, thống kê, xếp hạng KOL theo ROI.")
+        return ("Xin lỗi, tôi chưa hiểu câu lệnh. Hãy thử: tìm KOL Linh Beauty, "
+                "gợi ý TikTok 5 triệu, hợp đồng nào lỗ, thống kê, xếp hạng KOL.")
+
+    def lenh_hop_dong_lo(self):
+        ds_lo = self.ql_hop_dong.hop_dong_lo()
+        if len(ds_lo) == 0:
+            return "Không có hợp đồng nào bị lỗ."
+        cac_phan = []
+        for hd in ds_lo:
+            cac_phan.append(hd.ma_hd + " " + hd.ten_chien_dich + " (ROI " + dinh_dang_phan_tram(hd.tinh_roi()) + ")")
+        return "Có " + str(len(ds_lo)) + " hợp đồng lỗ: " + "; ".join(cac_phan) + "."
+
+    def lenh_goi_y(self, cac_tu, cau):
+        ngan_sach = doc_so_tien(cac_tu)
+        if ngan_sach is None or ngan_sach <= 0:
+            return "Vui lòng cho biết ngân sách bằng số, ví dụ: gợi ý KOL 5 triệu."
+        nen_tang = ""
+        for nt in DANH_SACH_NEN_TANG:
+            if nt.lower() in cac_tu:
+                nen_tang = nt
+        linh_vuc = ""
+        for kol in self.ql_kol.danh_sach:
+            if " " + bo_dau(kol.linh_vuc) + " " in cau:
+                linh_vuc = kol.linh_vuc
+        ket_qua = self.ql_kol.goi_y(ngan_sach, nen_tang, linh_vuc)
+        mo_ta = "ngân sách " + dinh_dang_tien(ngan_sach)
+        if nen_tang != "":
+            mo_ta += ", nền tảng " + nen_tang
+        if linh_vuc != "":
+            mo_ta += ", lĩnh vực " + linh_vuc
+        if len(ket_qua) == 0:
+            return "Không có KOL/KOC phù hợp với " + mo_ta + "."
+        cac_phan = []
+        for kol in ket_qua[:5]:
+            cac_phan.append(kol.ten + " (" + kol.nen_tang + ", giá " + dinh_dang_tien(kol.gia_booking) + ")")
+        return "Gợi ý với " + mo_ta + ": " + "; ".join(cac_phan) + "."
+
+    def lenh_thong_ke(self):
+        tk_so = self.ql_hop_dong.thong_ke()
+        return ("Hiện có " + str(len(self.ql_kol.danh_sach)) + " KOL/KOC và " + str(tk_so["so_hop_dong"])
+                + " hợp đồng. Tổng chi phí " + dinh_dang_tien(tk_so["tong_chi_phi"])
+                + ", tổng doanh thu " + dinh_dang_tien(tk_so["tong_doanh_thu"])
+                + ", ROI tổng " + dinh_dang_phan_tram(tk_so["roi_tong"])
+                + ", có " + str(tk_so["so_hop_dong_lo"]) + " hợp đồng lỗ.")
+
+    def lenh_xep_hang(self):
+        bang = self.ql_kol.xep_hang_theo_roi(self.ql_hop_dong)
+        cac_phan = []
+        for dong in bang[:3]:
+            if dong.roi_tong_hop is not None:
+                cac_phan.append(dong.kol.ten + " (ROI " + dinh_dang_phan_tram(dong.roi_tong_hop) + ")")
+        if len(cac_phan) == 0:
+            return "Chưa có hợp đồng nào để xếp hạng."
+        return "Top KOL hiệu quả nhất: " + "; ".join(cac_phan) + "."
+
+    def lenh_tim_kol(self, cac_tu):
+        loai = ""
+        if "koc" in cac_tu:
+            loai = "KOC"
+        elif "kol" in cac_tu:
+            loai = "KOL"
+        tu_bo_qua = ["hay", "giup", "toi", "cho", "tim", "kiem", "tra", "cuu", "thong", "tin",
+                     "kol", "koc", "xem", "ve", "cua", "ten", "ma", "la", "nguoi"]
+        cac_tu_tim = []
+        for tu in cac_tu:
+            if tu not in tu_bo_qua:
+                cac_tu_tim.append(tu)
+        if len(cac_tu_tim) == 0:
+            return "Vui lòng nói tên hoặc mã KOL/KOC cần tìm, ví dụ: tìm KOL Linh Beauty."
+
+        ket_qua = self.tim_kol_theo_tu(cac_tu_tim, loai)
+        if len(ket_qua) == 0 and loai != "":
+            ket_qua = self.tim_kol_theo_tu(cac_tu_tim, "")
+        if len(ket_qua) == 0:
+            return "Không tìm thấy KOL/KOC nào có tên hoặc mã '" + " ".join(cac_tu_tim) + "'."
+        cac_phan = []
+        for kol in ket_qua[:5]:
+            cac_phan.append(str(kol) + ", " + kol.nen_tang + ", " + kol.linh_vuc
+                            + ", giá " + dinh_dang_tien(kol.gia_booking))
+        return "Tìm thấy " + str(len(ket_qua)) + " kết quả: " + "; ".join(cac_phan) + "."
+
+    def tim_kol_theo_tu(self, cac_tu_tim, loai):
+        """Tìm tuyến tính: mọi từ cần tìm phải xuất hiện trong tên (hoặc là mã KOL)."""
+        ket_qua = []
+        for kol in self.ql_kol.danh_sach:
+            if loai != "" and kol.loai != loai:
+                continue
+            tu_trong_ten = bo_dau(kol.ten).split()
+            khop = True
+            for tu in cac_tu_tim:
+                if tu not in tu_trong_ten and tu != bo_dau(kol.ma_kol):
+                    khop = False
+            if khop:
+                ket_qua.append(kol)
+        return ket_qua
+
+
+# ============================================================
+# T00/T13/T14/T15/T16 - Lớp GiaoDien (Tkinter) | Đạt / Diệp
+# ============================================================
+class GiaoDien:
+    'Giao diện chính của chương trình'
+
+    # ---------------- T00 - Khung cửa sổ và khu vực kết quả | Đạt ----------------
+    def __init__(self, window, ql_kol, ql_hop_dong, tro_ly):
+        self.window = window
+        self.ql_kol = ql_kol
+        self.ql_hop_dong = ql_hop_dong
+        self.tro_ly = tro_ly
+
+        window.title("Quản lý KOL/KOC và Influencer Marketing")
+        window.geometry("1180x780")
+        window.resizable(False, False)
+
+        self.tao_tieu_de("KẾT QUẢ", 10, 438, 300)
+        self.txt_ket_qua = tk.Text(window, font=("Courier New", 10), wrap="none")
+        self.txt_ket_qua.place(x=10, y=465, width=1160, height=305)
+
+        self.tao_khu_kol()          # T13 - Đạt
+        self.tao_khu_hop_dong()     # T14 - Diệp
+        self.tao_khu_phan_tich()    # T15 - Đạt
+        self.tao_khu_tro_ly()       # T16/T18 - Diệp
+        self.hien_thi_kol()
+
+    # ---------------- Hàm hỗ trợ giao diện | Đạt ----------------
+    def tao_tieu_de(self, noi_dung, x, y, rong):
+        tk.Label(self.window, text=noi_dung, font=("Arial", 11, "bold"), anchor="w").place(
+            x=x, y=y, width=rong, height=26)
+
+    def tao_o_nhap(self, nhan, x, y, rong_nhan=110, rong_o=190):
+        tk.Label(self.window, text=nhan, anchor="w").place(x=x, y=y, width=rong_nhan, height=26)
+        txt = tk.Text(self.window, height=1)
+        txt.place(x=x + rong_nhan, y=y, width=rong_o, height=26)
+        return txt
+
+    def tao_nut(self, chu, lenh, x, y, rong, cao=30):
+        tk.Button(self.window, text=chu, command=lenh).place(x=x, y=y, width=rong, height=cao)
+
+    def lay(self, txt):
+        return txt.get("1.0", "end").strip()
+
+    def dat(self, txt, gia_tri):
+        txt.delete("1.0", "end")
+        txt.insert("1.0", str(gia_tri))
+
+    def hien_thi(self, noi_dung):
+        self.txt_ket_qua.delete("1.0", "end")
+        self.txt_ket_qua.insert("1.0", noi_dung)
+
+    def bao_loi(self, loi):
+        messagebox.showerror("Lỗi dữ liệu", str(loi))
+
+    # ============================================================
+    # T13 - Giao diện quản lý KOL/KOC | Đạt
+    # ============================================================
+    def tao_khu_kol(self):
+        self.tao_tieu_de("THÔNG TIN KOL/KOC", 10, 8, 300)
+        self.txt_ma_kol = self.tao_o_nhap("Mã KOL:", 10, 40)
+        self.txt_ten = self.tao_o_nhap("Tên:", 10, 72)
+        self.txt_loai = self.tao_o_nhap("Loại (KOL/KOC):", 10, 104)
+        self.txt_nen_tang = self.tao_o_nhap("Nền tảng:", 10, 136)
+        self.txt_linh_vuc = self.tao_o_nhap("Lĩnh vực:", 10, 168)
+        self.txt_followers = self.tao_o_nhap("Người theo dõi:", 10, 200)
+        self.txt_gia = self.tao_o_nhap("Giá booking:", 10, 232)
+        self.dat(self.txt_loai, "KOL")
+        self.dat(self.txt_nen_tang, "TikTok")
+
+        self.tao_nut("Thêm", self.them_kol, 10, 270, 95)
+        self.tao_nut("Sửa", self.sua_kol, 110, 270, 95)
+        self.tao_nut("Xóa", self.xoa_kol, 210, 270, 95)
+        self.tao_nut("Xem chi tiết theo mã", self.xem_chi_tiet_kol, 10, 305, 145)
+        self.tao_nut("Xóa trắng form", self.xoa_trang_form_kol, 160, 305, 145)
+
+    def tao_kol_tu_form(self):
+        return KOL(self.lay(self.txt_ma_kol), self.lay(self.txt_ten), self.lay(self.txt_loai),
+                   self.lay(self.txt_nen_tang), self.lay(self.txt_linh_vuc),
+                   self.lay(self.txt_followers), self.lay(self.txt_gia))
+
+    def bang_kol(self, danh_sach, tieu_de):
+        dong = [tieu_de, ""]
+        dong.append("Mã".ljust(6) + "Tên".ljust(20) + "Loại".ljust(6) + "Nền tảng".ljust(11)
+                    + "Lĩnh vực".ljust(14) + "Followers".rjust(11) + "Giá booking".rjust(16) + "  Hạng")
+        dong.append("-" * 92)
+        for kol in danh_sach:
+            dong.append(kol.ma_kol.ljust(6) + kol.ten[:19].ljust(20) + kol.loai.ljust(6)
+                        + kol.nen_tang.ljust(11) + kol.linh_vuc[:13].ljust(14)
+                        + dinh_dang_so(kol.so_nguoi_theo_doi).rjust(11)
+                        + dinh_dang_tien(kol.gia_booking).rjust(16) + "  " + kol.phan_hang())
+        if len(danh_sach) == 0:
+            dong.append("(Không có dữ liệu)")
+        dong.append("")
+        dong.append("Tổng: " + str(len(danh_sach)) + " KOL/KOC")
+        return "\n".join(dong)
+
+    def hien_thi_kol(self):
+        self.hien_thi(self.bang_kol(self.ql_kol.danh_sach, "DANH SÁCH KOL/KOC"))
+
+    def them_kol(self):
+        try:
+            kol = self.tao_kol_tu_form()
+            self.ql_kol.them(kol)
+        except ValueError as loi:
+            self.bao_loi(loi)
             return
-        self.ql_kol.xoa(ma, self.ql_hd)
+        self.hien_thi_kol()
+        messagebox.showinfo("Thành công", "Đã thêm " + str(kol) + ".")
 
-    def _select_kol(self, _event=None):
-        selected = self.kol_tree.selection()
-        if not selected:
+    def sua_kol(self):
+        try:
+            kol = self.tao_kol_tu_form()
+            self.ql_kol.sua(kol)
+        except ValueError as loi:
+            self.bao_loi(loi)
             return
-        kol = self.ql_kol.tim(self.kol_tree.item(selected[0], 'values')[0])
-        if kol:
-            for key, entry in self.kol_fields.items():
-                entry.delete(0, 'end')
-                entry.insert(0, str(getattr(kol, key)))
+        self.hien_thi_kol()
+        messagebox.showinfo("Thành công", "Đã cập nhật " + str(kol) + ".")
 
-    def refresh_kol(self):
-        self.kol_tree.delete(*self.kol_tree.get_children())
-        for kol in self.ql_kol.tim_kiem(self.kol_search.get()):
-            self.kol_tree.insert('', 'end', values=(kol.ma_kol, kol.ten, kol.loai, kol.nen_tang, kol.linh_vuc, kol.so_nguoi_theo_doi, kol.gia_booking, kol.phan_hang()))
-
-    def refresh_all(self):
-        self.refresh_kol()
-
-    def _analytics_tab(self):
-        frame = self.tabs['Phân tích & Gợi ý']
-        top = self.ttk.Frame(frame)
-        top.pack(fill='x')
-        self.stats_var = self.tk.StringVar()
-        self.ttk.Label(top, textvariable=self.stats_var, justify='left').pack(anchor='w', pady=10)
-        self._button_row(top, (('Thống kê & cảnh báo', self.show_stats), ('Xếp hạng ROI theo KOL', self.show_rank)))
-        budget = self.ttk.LabelFrame(frame, text='Gợi ý KOL/KOC theo ngân sách', padding=8)
-        budget.pack(fill='x', pady=10)
-        self.budget_var = self.tk.StringVar(value='3000000')
-        self.platform_var = self.tk.StringVar()
-        self.category_var = self.tk.StringVar()
-        for i, (label, var) in enumerate((('Ngân sách (VND)', self.budget_var), ('Nền tảng (để trống = tất cả)', self.platform_var), ('Lĩnh vực (để trống = tất cả)', self.category_var))):
-            group = self.ttk.Frame(budget)
-            group.grid(row=0, column=i, padx=6, sticky='ew')
-            self.ttk.Label(group, text=label).pack(anchor='w')
-            self.ttk.Entry(group, textvariable=var, width=26).pack()
-        self.ttk.Button(budget, text='Gợi ý', command=lambda: self._safe(self.show_recommend)).grid(row=0, column=3, padx=8)
-        self.analytics_output = self.tk.Text(frame, height=17, wrap='word')
-        self.analytics_output.pack(fill='both', expand=True, pady=8)
-
-    def _write_analytics(self, content: str):
-        self.analytics_output.delete('1.0', 'end')
-        self.analytics_output.insert('end', content)
-
-    def show_stats(self):
-        data = self.ql_hd.thong_ke()
-        detail = [f"Số hợp đồng: {data['so_hop_dong']}", f"Tổng chi phí: {_money(data['tong_chi_phi'])}", f"Tổng doanh thu: {_money(data['tong_doanh_thu'])}", f"ROI tổng: {_percent(data['roi_tong'])}", f"Số hợp đồng lỗ: {data['so_hop_dong_lo']}", '', 'CẢNH BÁO HỢP ĐỒNG LỖ:']
-        bad = self.ql_hd.hop_dong_lo()
-        detail.extend((f'- {h.ma_hd}: {h.ten_chien_dich}, ROI {_percent(h.roi())}' for h in bad))
-        if not bad:
-            detail.append('Không có hợp đồng lỗ.')
-        self._write_analytics('\n'.join(detail))
-
-    def show_rank(self):
-        result = []
-        for number, (kol, roi) in enumerate(self.ql_kol.xep_hang(self.ql_hd), 1):
-            result.append(f'{number}. {kol.ma_kol} - {kol.ten}: ROI {_percent(roi)}')
-        self._write_analytics('XẾP HẠNG KOL THEO ROI TỔNG HỢP\n\n' + ('\n'.join(result) if result else 'Chưa có KOL/KOC.'))
-
-    def show_recommend(self):
-        matches = self.ql_kol.goi_y(self.budget_var.get(), self.platform_var.get(), self.category_var.get())
-        if not matches:
-            self._write_analytics('Không có KOL/KOC phù hợp.')
+    def xoa_kol(self):
+        ma = chuan_hoa_ma(self.lay(self.txt_ma_kol))
+        if ma == "":
+            self.bao_loi("Vui lòng nhập mã KOL cần xóa.")
             return
-        lines = ['KOL/KOC PHÙ HỢP NGÂN SÁCH', '']
-        for kol in matches:
-            lines.append(f'{kol.ma_kol} | {kol.ten} | {kol.nen_tang} | {kol.linh_vuc} | {_money(kol.gia_booking)}')
-        self._write_analytics('\n'.join(lines))
+        if not messagebox.askyesno("Xác nhận", "Bạn có chắc muốn xóa KOL/KOC " + ma + "?"):
+            return
+        try:
+            self.ql_kol.xoa(ma, self.ql_hop_dong)
+        except ValueError as loi:
+            self.bao_loi(loi)
+            return
+        self.xoa_trang_form_kol()
+        self.hien_thi_kol()
+        messagebox.showinfo("Thành công", "Đã xóa KOL/KOC " + ma + ".")
 
+    def xem_chi_tiet_kol(self):
+        """Tìm theo mã bằng Linear Search, đưa thông tin lên form và hiển thị chi tiết."""
+        ma = self.lay(self.txt_ma_kol)
+        if ma == "":
+            self.bao_loi("Vui lòng nhập mã KOL cần xem.")
+            return
+        kol = self.ql_kol.tim_theo_ma(ma)
+        if kol is None:
+            messagebox.showwarning("Không tìm thấy", "Không có KOL/KOC mã " + chuan_hoa_ma(ma) + ".")
+            return
+        self.dat(self.txt_ma_kol, kol.ma_kol)
+        self.dat(self.txt_ten, kol.ten)
+        self.dat(self.txt_loai, kol.loai)
+        self.dat(self.txt_nen_tang, kol.nen_tang)
+        self.dat(self.txt_linh_vuc, kol.linh_vuc)
+        self.dat(self.txt_followers, kol.so_nguoi_theo_doi)
+        self.dat(self.txt_gia, kol.gia_booking)
+        dong = ["CHI TIẾT KOL/KOC " + kol.ma_kol, "",
+                "Tên            : " + kol.ten,
+                "Loại           : " + kol.loai,
+                "Nền tảng       : " + kol.nen_tang,
+                "Lĩnh vực       : " + kol.linh_vuc,
+                "Người theo dõi : " + dinh_dang_so(kol.so_nguoi_theo_doi),
+                "Phân hạng      : " + kol.phan_hang(),
+                "Giá booking    : " + dinh_dang_tien(kol.gia_booking),
+                "ROI tổng hợp   : " + dinh_dang_phan_tram(self.ql_hop_dong.roi_tong_hop(kol.ma_kol)),
+                "", "Các hợp đồng:"]
+        cac_hd = self.ql_hop_dong.loc_theo_kol(kol.ma_kol)
+        for hd in cac_hd:
+            dong.append("  - " + str(hd) + ": ROI " + dinh_dang_phan_tram(hd.tinh_roi()))
+        if len(cac_hd) == 0:
+            dong.append("  (Chưa có hợp đồng)")
+        self.hien_thi("\n".join(dong))
+
+    def xoa_trang_form_kol(self):
+        for txt in [self.txt_ma_kol, self.txt_ten, self.txt_linh_vuc, self.txt_followers, self.txt_gia]:
+            self.dat(txt, "")
+        self.dat(self.txt_loai, "KOL")
+        self.dat(self.txt_nen_tang, "TikTok")
+
+    # T14 - Giao diện quản lý hợp đồng | Diệp (khung, Diệp cài đặt)
+    def tao_khu_hop_dong(self):
+        pass
+
+    # ============================================================
+    # T15 - Giao diện tìm kiếm, sắp xếp, xếp hạng và gợi ý | Đạt
+    # ============================================================
+    def tao_khu_phan_tich(self):
+        self.tao_tieu_de("TÌM KIẾM - SẮP XẾP - PHÂN TÍCH", 650, 8, 500)
+        self.txt_tu_khoa = self.tao_o_nhap("Từ khóa:", 650, 40, 70, 160)
+        self.txt_loc_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 40, 70, 210)
+        self.tao_nut("Tìm KOL/KOC", self.tim_kol, 650, 75, 120)
+        self.tao_nut("Danh sách KOL", self.hien_thi_kol, 910, 75, 120)
+        self.tao_nut("Giá tăng dần", self.sap_xep_gia_tang, 650, 110, 120)
+        self.tao_nut("Followers giảm", self.sap_xep_followers_giam, 780, 110, 120)
+        self.tao_nut("Xếp hạng ROI", self.xep_hang_roi, 1040, 110, 120)
+
+        self.tao_tieu_de("GỢI Ý KOL/KOC THEO NGÂN SÁCH", 650, 182, 500)
+        self.txt_ngan_sach = self.tao_o_nhap("Ngân sách:", 650, 212, 70, 160)
+        self.txt_goi_y_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 212, 70, 210)
+        self.txt_goi_y_linh_vuc = self.tao_o_nhap("Lĩnh vực:", 650, 244, 70, 160)
+        self.dat(self.txt_ngan_sach, "5000000")
+        self.tao_nut("Gợi ý", self.goi_y, 890, 244, 280, 28)
+
+    def tim_kol(self):
+        ket_qua = self.ql_kol.tim_kiem(self.lay(self.txt_tu_khoa), self.lay(self.txt_loc_nen_tang))
+        if len(ket_qua) == 0:
+            messagebox.showinfo("Kết quả tìm kiếm", "Không tìm thấy KOL/KOC phù hợp.")
+        self.hien_thi(self.bang_kol(ket_qua, "KẾT QUẢ TÌM KOL/KOC: '" + self.lay(self.txt_tu_khoa) + "'"))
+
+    def sap_xep_gia_tang(self):
+        self.ql_kol.sap_xep("gia_booking", False)
+        self.hien_thi(self.bang_kol(self.ql_kol.danh_sach, "KOL/KOC THEO GIÁ BOOKING TĂNG DẦN (Insertion Sort)"))
+
+    def sap_xep_followers_giam(self):
+        self.ql_kol.sap_xep("so_nguoi_theo_doi", True)
+        self.hien_thi(self.bang_kol(self.ql_kol.danh_sach, "KOL/KOC THEO SỐ NGƯỜI THEO DÕI GIẢM DẦN (Insertion Sort)"))
+
+    def xep_hang_roi(self):
+        dong = ["XẾP HẠNG KOL/KOC THEO ROI TỔNG HỢP", "",
+                "Hạng".ljust(6) + "Mã".ljust(6) + "Tên".ljust(20) + "Số HĐ".rjust(7) + "ROI tổng hợp".rjust(15),
+                "-" * 54]
+        hang = 0
+        for dong_xh in self.ql_kol.xep_hang_theo_roi(self.ql_hop_dong):
+            if dong_xh.roi_tong_hop is None:
+                chuoi_hang = "-"
+            else:
+                hang += 1
+                chuoi_hang = str(hang)
+            dong.append(chuoi_hang.ljust(6) + dong_xh.kol.ma_kol.ljust(6) + dong_xh.kol.ten[:19].ljust(20)
+                        + str(dong_xh.so_hop_dong).rjust(7)
+                        + dinh_dang_phan_tram(dong_xh.roi_tong_hop).rjust(15))
+        self.hien_thi("\n".join(dong))
+
+    def goi_y(self):
+        try:
+            ngan_sach = kiem_tra_so_nguyen(self.lay(self.txt_ngan_sach), "Ngân sách", 1)
+            ket_qua = self.ql_kol.goi_y(ngan_sach, self.lay(self.txt_goi_y_nen_tang),
+                                        self.lay(self.txt_goi_y_linh_vuc))
+        except ValueError as loi:
+            self.bao_loi(loi)
+            return
+        tieu_de = "GỢI Ý KOL/KOC TRONG NGÂN SÁCH " + dinh_dang_tien(ngan_sach) + " (ưu tiên nhiều người theo dõi)"
+        self.hien_thi(self.bang_kol(ket_qua, tieu_de))
+        if len(ket_qua) == 0:
+            messagebox.showinfo("Gợi ý", "Không có KOL/KOC phù hợp với ngân sách.")
+
+    # T16/T18 - Giao diện trợ lý ảo | Diệp (khung, Diệp cài đặt)
+    def tao_khu_tro_ly(self):
+        pass
+
+
+# ============================================================
+# T00/T16 - Hàm main: khởi động hệ thống | Đạt / Diệp
+# ============================================================
 def main():
-    import tkinter as tk
-    root = tk.Tk()
-    quan_ly_kol = QuanLyKOL()
-    quan_ly_kol.doc_file()
-    GiaoDien(root, quan_ly_kol, None, None)
-    root.mainloop()
-if __name__ == '__main__':
+    thong_bao = []
+
+    ql_kol = QuanLyKOL(FILE_KOL)
+    thong_bao += ql_kol.doc_file()
+    ql_hop_dong = QuanLyHopDong(ql_kol, FILE_HOP_DONG)
+    thong_bao += ql_hop_dong.doc_file()
+    tro_ly = TroLyAo(ql_kol, ql_hop_dong)
+
+    if tk is None:
+        print("Chưa có thư viện tkinter. Vui lòng dùng Python có hỗ trợ tkinter.")
+        return
+    window = tk.Tk()
+    GiaoDien(window, ql_kol, ql_hop_dong, tro_ly)
+    if len(thong_bao) > 0:
+        messagebox.showwarning("Thông báo khi đọc dữ liệu", "\n".join(thong_bao))
+    window.mainloop()
+
+
+if __name__ == "__main__":
     main()

@@ -99,6 +99,8 @@ Chức năng trợ lý giọng nói có thể yêu cầu quyền truy cập micr
 - Xử lý dữ liệu không hợp lệ, trùng mã, thiếu file và phép chia cho 0.
 - Dữ liệu TXT sử dụng UTF-8 và ký tự `|` để phân cách các trường.
 - Trợ lý ảo hỗ trợ nhận diện tiếng Việt (`vi-VN`) và tổng hợp giọng nói tiếng Việt (`vi`).
-- Ba nhóm lệnh NLP gồm tìm KOL/KOC, tìm hợp đồng có ROI âm và gợi ý KOL/KOC theo ngân sách.
+- Trợ lý ảo xử lý 5 nhóm lệnh: tìm KOL/KOC, cảnh báo hợp đồng có ROI âm, gợi ý KOL/KOC theo ngân sách (có lọc nền tảng, lĩnh vực), thống kê tổng quan và xếp hạng KOL theo ROI.
+- Ví dụ câu lệnh: `tìm KOL Linh Beauty`, `gợi ý TikTok 5 triệu`, `hợp đồng nào đang lỗ`, `thống kê`, `xếp hạng KOL`.
+- Danh sách trường hợp kiểm thử: `tests/test_cases.md`.
 
 **Trạng thái:** Đang phát triển.
