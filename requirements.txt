@@ -1,2 +1,5 @@
-# Them cac thu vien giong noi khi T17/T18 duoc trien khai.
-# Tkinter va unittest thuong duoc cung cap cung Python.
+# T18 - Thư viện cho trợ lý giọng nói (Tkinter và unittest có sẵn cùng Python)
+SpeechRecognition
+PyAudio
+gTTS
+pyttsx3

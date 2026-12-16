@@ -133,11 +133,46 @@ class KOL:
 
 
 # ============================================================
-# T03 - Lớp HopDong | Diệp (khung, Diệp cài đặt)
+# T03 - Lớp HopDong (chiến dịch hợp tác với KOL) | Diệp
 # ============================================================
 class HopDong:
-    'Lớp lưu thông tin một hợp đồng/chiến dịch với KOL - T03 (Diệp) sẽ cài đặt'
-    pass
+    'Lớp lưu thông tin một hợp đồng/chiến dịch với KOL'
+
+    def __init__(self, ma_hd, ma_kol, ten_chien_dich, chi_phi, doanh_thu, so_don_hang, luot_tuong_tac):
+        self.ma_hd = chuan_hoa_ma(kiem_tra_chuoi(ma_hd, "Mã hợp đồng"))
+        self.ma_kol = chuan_hoa_ma(kiem_tra_chuoi(ma_kol, "Mã KOL"))
+        self.ten_chien_dich = kiem_tra_chuoi(ten_chien_dich, "Tên chiến dịch")
+        self.chi_phi = kiem_tra_so_nguyen(chi_phi, "Chi phí", 1)
+        self.doanh_thu = kiem_tra_so_nguyen(doanh_thu, "Doanh thu", 0)
+        self.so_don_hang = kiem_tra_so_nguyen(so_don_hang, "Số đơn hàng", 0)
+        self.luot_tuong_tac = kiem_tra_so_nguyen(luot_tuong_tac, "Lượt tương tác", 0)
+
+    # T10 - Các chỉ số của một hợp đồng | Diệp
+    def loi_nhuan(self):
+        return self.doanh_thu - self.chi_phi
+
+    def tinh_roi(self):
+        """ROI (%) = (doanh thu - chi phí) / chi phí x 100. Chi phí luôn >= 1 nên không chia cho 0."""
+        return (self.doanh_thu - self.chi_phi) / self.chi_phi * 100
+
+    def tinh_cpa(self):
+        """CPA = chi phí / số đơn hàng. Không có đơn hàng thì trả về None."""
+        if self.so_don_hang == 0:
+            return None
+        return self.chi_phi / self.so_don_hang
+
+    def tinh_engagement(self, so_nguoi_theo_doi):
+        """Engagement (%) = lượt tương tác / số người theo dõi x 100."""
+        if so_nguoi_theo_doi == 0:
+            return None
+        return self.luot_tuong_tac / so_nguoi_theo_doi * 100
+
+    def to_line(self):
+        return (self.ma_hd + "|" + self.ma_kol + "|" + self.ten_chien_dich + "|" + str(self.chi_phi) + "|"
+                + str(self.doanh_thu) + "|" + str(self.so_don_hang) + "|" + str(self.luot_tuong_tac))
+
+    def __str__(self):
+        return self.ma_hd + " - " + self.ten_chien_dich + " (" + self.ma_kol + ")"
 
 
 # ============================================================
@@ -152,10 +187,19 @@ class DongXepHang:
         self.so_hop_dong = so_hop_dong
 
 
-def linear_search(items, value, field):
-    for index, item in enumerate(items):
-        if getattr(item, field) == value:
-            return index
+# ============================================================
+# T09 - Thuật toán Linear Search (tìm kiếm tuyến tính) | Diệp
+# ============================================================
+def linear_search(danh_sach, ma, thuoc_tinh):
+    """Duyệt lần lượt từng phần tử, trả về vị trí đầu tiên có mã trùng, không có thì trả về -1.
+    thuoc_tinh = "ma_kol" (danh sách KOL) hoặc "ma_hd" (danh sách hợp đồng)."""
+    for i in range(len(danh_sach)):
+        if thuoc_tinh == "ma_kol":
+            ma_phan_tu = danh_sach[i].ma_kol
+        else:
+            ma_phan_tu = danh_sach[i].ma_hd
+        if ma_phan_tu == ma:
+            return i
     return -1
 
 
@@ -194,6 +238,71 @@ def insertion_sort(danh_sach, tieu_chi, giam_dan=False):
             j -= 1
         danh_sach[j + 1] = key_item
     return danh_sach
+
+
+# ============================================================
+# T01 - Khởi tạo dữ liệu TXT và dữ liệu mẫu | Diệp
+# ============================================================
+DU_LIEU_KOL_MAU = [
+    "K01|Linh Beauty|KOL|TikTok|Làm đẹp|850000|25000000",
+    "K02|Minh Tech Review|KOL|YouTube|Công nghệ|1200000|40000000",
+    "K03|Hà Food Tour|KOL|TikTok|Ẩm thực|430000|12000000",
+    "K04|Quân Fitness|KOL|Instagram|Thể thao|95000|5000000",
+    "K05|Thảo Fashion|KOL|Instagram|Thời trang|320000|9000000",
+    "K06|Đức Gaming|KOL|YouTube|Game|2100000|60000000",
+    "K07|Mai Mẹ Bỉm|KOL|Facebook|Mẹ và bé|150000|6000000",
+    "C01|An Nguyễn|KOC|TikTok|Làm đẹp|8500|1500000",
+    "C02|Bảo Trần|KOC|Facebook|Đồ gia dụng|12000|2000000",
+    "C03|Chi Lê|KOC|TikTok|Thời trang|45000|3000000",
+    "C04|Dũng Phạm|KOC|Instagram|Ẩm thực|6000|800000",
+    "C05|Giang Võ|KOC|YouTube|Công nghệ|28000|2500000",
+]
+
+DU_LIEU_HOP_DONG_MAU = [
+    "H01|K01|Son môi Tết|25000000|78000000|520|64000",
+    "H02|K02|Ra mắt tai nghe|40000000|52000000|180|150000",
+    "H03|K03|Review quán mới|12000000|9500000|95|38000",
+    "H04|K04|Whey protein|5000000|14000000|160|7200",
+    "H05|K05|Bộ sưu tập hè|9000000|26000000|310|21000",
+    "H06|K06|Gaming gear|60000000|48000000|240|310000",
+    "H07|K07|Sữa bột trẻ em|6000000|19500000|210|9800",
+    "H08|C01|Kem chống nắng|1500000|6200000|88|1900",
+    "H09|C02|Nồi chiên không dầu|2000000|1600000|12|950",
+    "H10|C03|Áo khoác|3000000|11000000|140|5200",
+    "H11|K01|Serum Black Friday|25000000|91000000|610|72000",
+    "H12|C04|Bánh tráng trộn|800000|2400000|60|540",
+]
+
+
+def file_rong_hoac_chua_co(ten_file):
+    if not os.path.exists(ten_file):
+        return True
+    return os.path.getsize(ten_file) == 0
+
+
+def tao_file_mau(ten_file, cac_dong):
+    """Chỉ tạo dữ liệu mẫu khi file chưa có hoặc đang rỗng, không ghi đè dữ liệu cũ."""
+    if not file_rong_hoac_chua_co(ten_file):
+        return False
+    tao_thu_muc_neu_chua_co(ten_file)
+    file = open(ten_file, "w", encoding="utf-8")
+    for dong in cac_dong:
+        file.write(dong + "\n")
+    file.close()
+    return True
+
+
+def tao_du_lieu_mau(file_kol=FILE_KOL, file_hop_dong=FILE_HOP_DONG):
+    """Trả về danh sách tên file vừa được tạo dữ liệu mẫu."""
+    da_tao = []
+    try:
+        if tao_file_mau(file_kol, DU_LIEU_KOL_MAU):
+            da_tao.append(os.path.basename(file_kol))
+        if tao_file_mau(file_hop_dong, DU_LIEU_HOP_DONG_MAU):
+            da_tao.append(os.path.basename(file_hop_dong))
+    except OSError:
+        print("Không thể tạo file dữ liệu mẫu.")
+    return da_tao
 
 
 # ============================================================
@@ -339,9 +448,7 @@ class QuanLyKOL:
 
 
 # ============================================================
-# T05/T07/T10/T12 - Lớp QuanLyHopDong | Diệp (khung, Diệp cài đặt)
-# Các phương thức dưới đây là giao diện để phần của Đạt gọi tới,
-# tạm trả về giá trị rỗng cho đến khi Diệp cài đặt.
+# T05/T07/T10/T12 - Lớp QuanLyHopDong | Diệp
 # ============================================================
 class QuanLyHopDong:
     'Quản lý danh sách hợp đồng và file hopdong.txt'
@@ -351,21 +458,176 @@ class QuanLyHopDong:
         self.ten_file = ten_file
         self.danh_sach = []
 
-    def doc_file(self):          # T05 - Diệp
-        return []
+    def kiem_tra_kol_ton_tai(self, ma_kol):
+        if self.ql_kol.tim_theo_ma(ma_kol) is None:
+            raise ValueError("KOL có mã " + ma_kol + " không tồn tại.")
 
-    def loc_theo_kol(self, ma_kol):   # T10 - Diệp
-        return []
+    # ---------------- T05 - Đọc/ghi hopdong.txt | Diệp ----------------
+    def doc_file(self):
+        """Đọc file, bỏ qua dòng lỗi. Trả về danh sách thông báo lỗi (rỗng nếu không có lỗi)."""
+        self.danh_sach = []
+        thong_bao_loi = []
+        ten = os.path.basename(self.ten_file)
+        try:
+            file = open(self.ten_file, "r", encoding="utf-8")
+        except FileNotFoundError:
+            thong_bao_loi.append("Không tìm thấy file " + ten + ".")
+            return thong_bao_loi
+        except OSError:
+            thong_bao_loi.append("Không thể mở file " + ten + ".")
+            return thong_bao_loi
 
-    def roi_tong_hop(self, ma_kol):   # T10 - Diệp
-        return None
+        so_dong = 0
+        try:
+            for dong in file:
+                so_dong += 1
+                dong = dong.strip()
+                if dong == "":
+                    continue
+                truong = dong.split("|")
+                try:
+                    if len(truong) != 7:
+                        raise ValueError("phải có đúng 7 thông tin.")
+                    hd = HopDong(truong[0], truong[1], truong[2], truong[3], truong[4], truong[5], truong[6])
+                    self.kiem_tra_kol_ton_tai(hd.ma_kol)
+                    if linear_search(self.danh_sach, hd.ma_hd, "ma_hd") != -1:
+                        raise ValueError("mã " + hd.ma_hd + " bị trùng.")
+                    self.danh_sach.append(hd)
+                except ValueError as loi:
+                    thong_bao_loi.append(ten + " dòng " + str(so_dong) + ": " + str(loi))
+        except UnicodeDecodeError:
+            thong_bao_loi.append("File " + ten + " không đúng định dạng UTF-8, không đọc được.")
+        file.close()
+        return thong_bao_loi
 
-    def thong_ke(self):          # T10 - Diệp
-        return {"so_hop_dong": 0, "tong_chi_phi": 0, "tong_doanh_thu": 0,
-                "roi_tong": None, "so_hop_dong_lo": 0}
+    def ghi_file(self):
+        try:
+            tao_thu_muc_neu_chua_co(self.ten_file)
+            file = open(self.ten_file, "w", encoding="utf-8")
+            for hd in self.danh_sach:
+                file.write(hd.to_line() + "\n")
+            file.close()
+        except OSError:
+            raise ValueError("Không thể ghi file " + os.path.basename(self.ten_file) + ".")
 
-    def hop_dong_lo(self):       # T12 - Diệp
-        return []
+    # ---------------- T07 - CRUD hợp đồng | Diệp ----------------
+    def tim_theo_ma(self, ma_hd):
+        vi_tri = linear_search(self.danh_sach, chuan_hoa_ma(ma_hd), "ma_hd")
+        if vi_tri == -1:
+            return None
+        return self.danh_sach[vi_tri]
+
+    def them(self, hop_dong):
+        self.kiem_tra_kol_ton_tai(hop_dong.ma_kol)
+        if linear_search(self.danh_sach, hop_dong.ma_hd, "ma_hd") != -1:
+            raise ValueError("Mã hợp đồng " + hop_dong.ma_hd + " đã tồn tại.")
+        self.danh_sach.append(hop_dong)
+        self.ghi_file()
+
+    def sua(self, hop_dong_moi):
+        """Sửa theo mã hợp đồng (không cho đổi mã)."""
+        vi_tri = linear_search(self.danh_sach, hop_dong_moi.ma_hd, "ma_hd")
+        if vi_tri == -1:
+            raise ValueError("Không tìm thấy hợp đồng có mã " + hop_dong_moi.ma_hd + " để sửa.")
+        self.kiem_tra_kol_ton_tai(hop_dong_moi.ma_kol)
+        self.danh_sach[vi_tri] = hop_dong_moi
+        self.ghi_file()
+
+    def xoa(self, ma_hd):
+        ma_hd = chuan_hoa_ma(ma_hd)
+        if ma_hd == "":
+            raise ValueError("Vui lòng nhập mã hợp đồng cần xóa.")
+        vi_tri = linear_search(self.danh_sach, ma_hd, "ma_hd")
+        if vi_tri == -1:
+            raise ValueError("Không tìm thấy hợp đồng có mã " + ma_hd + " để xóa.")
+        self.danh_sach.pop(vi_tri)
+        self.ghi_file()
+
+    def tim_kiem(self, tu_khoa):
+        """Tìm tuyến tính theo mã hợp đồng, mã KOL hoặc tên chiến dịch."""
+        tu_khoa = bo_dau(tu_khoa.strip())
+        ket_qua = []
+        for hd in self.danh_sach:
+            if (tu_khoa == "" or tu_khoa in bo_dau(hd.ma_hd) or tu_khoa in bo_dau(hd.ma_kol)
+                    or tu_khoa in bo_dau(hd.ten_chien_dich)):
+                ket_qua.append(hd)
+        return ket_qua
+
+    def loc_theo_kol(self, ma_kol):
+        ket_qua = []
+        for hd in self.danh_sach:
+            if hd.ma_kol == ma_kol:
+                ket_qua.append(hd)
+        return ket_qua
+
+    def sap_xep(self, tieu_chi, giam_dan=False):
+        insertion_sort(self.danh_sach, tieu_chi, giam_dan)
+        return self.danh_sach
+
+    # ---------------- T10 - ROI, CPA, Engagement và thống kê | Diệp ----------------
+    def engagement_cua(self, hop_dong):
+        kol = self.ql_kol.tim_theo_ma(hop_dong.ma_kol)
+        if kol is None:
+            return None
+        return hop_dong.tinh_engagement(kol.so_nguoi_theo_doi)
+
+    def roi_tong_hop(self, ma_kol):
+        """ROI tính trên tổng chi phí và tổng doanh thu của mọi hợp đồng của 1 KOL."""
+        tong_chi_phi = 0
+        tong_doanh_thu = 0
+        for hd in self.loc_theo_kol(ma_kol):
+            tong_chi_phi += hd.chi_phi
+            tong_doanh_thu += hd.doanh_thu
+        if tong_chi_phi == 0:
+            return None
+        return (tong_doanh_thu - tong_chi_phi) / tong_chi_phi * 100
+
+    def thong_ke(self):
+        tong_chi_phi = 0
+        tong_doanh_thu = 0
+        tong_don_hang = 0
+        so_hop_dong_lo = 0
+        tong_engagement = 0
+        so_co_engagement = 0
+        for hd in self.danh_sach:
+            tong_chi_phi += hd.chi_phi
+            tong_doanh_thu += hd.doanh_thu
+            tong_don_hang += hd.so_don_hang
+            if hd.tinh_roi() < 0:
+                so_hop_dong_lo += 1
+            eng = self.engagement_cua(hd)
+            if eng is not None:
+                tong_engagement += eng
+                so_co_engagement += 1
+
+        ket_qua = {}
+        ket_qua["so_hop_dong"] = len(self.danh_sach)
+        ket_qua["tong_chi_phi"] = tong_chi_phi
+        ket_qua["tong_doanh_thu"] = tong_doanh_thu
+        ket_qua["loi_nhuan"] = tong_doanh_thu - tong_chi_phi
+        ket_qua["tong_don_hang"] = tong_don_hang
+        ket_qua["so_hop_dong_lo"] = so_hop_dong_lo
+        if tong_chi_phi > 0:
+            ket_qua["roi_tong"] = (tong_doanh_thu - tong_chi_phi) / tong_chi_phi * 100
+        else:
+            ket_qua["roi_tong"] = None
+        if tong_don_hang > 0:
+            ket_qua["cpa_trung_binh"] = tong_chi_phi / tong_don_hang
+        else:
+            ket_qua["cpa_trung_binh"] = None
+        if so_co_engagement > 0:
+            ket_qua["engagement_trung_binh"] = tong_engagement / so_co_engagement
+        else:
+            ket_qua["engagement_trung_binh"] = None
+        return ket_qua
+
+    # ---------------- T12 - Cảnh báo hợp đồng có ROI âm | Diệp ----------------
+    def hop_dong_lo(self):
+        ket_qua = []
+        for hd in self.danh_sach:
+            if hd.tinh_roi() < 0:
+                ket_qua.append(hd)
+        return ket_qua
 
 
 # ============================================================
@@ -431,10 +693,39 @@ def doc_so_tien(cac_tu):
 
 
 # ============================================================
+# T18 - Chuẩn bị câu để đọc bằng giọng tiếng Việt | Diệp
+# ============================================================
+def chuan_bi_cau_noi(cau):
+    cau = cau.replace("KOL/KOC", "người ảnh hưởng và người sáng tạo nội dung")
+    cau = cau.replace("KOL", "người ảnh hưởng")
+    cau = cau.replace("KOC", "người sáng tạo nội dung")
+    cau = cau.replace("ROI", "tỷ suất hoàn vốn")
+    cau = cau.replace("CPA", "chi phí mỗi đơn")
+    # Chỉ đổi chữ "đ" đứng sau số tiền (tránh đổi nhầm chữ "đồng" trong "hợp đồng")
+    for dau in [",", ".", ";", ")"]:
+        cau = cau.replace(" đ" + dau, " đồng" + dau)
+    if cau.endswith(" đ"):
+        cau = cau[:-2] + " đồng"
+    cau = cau.replace("%", " phần trăm")
+    return cau
+
+
+def phat_file_am_thanh(ten_file):
+    """Phát file mp3 bằng trình phát mặc định của hệ điều hành."""
+    if sys.platform == "win32":
+        os.startfile(ten_file)
+    elif sys.platform == "darwin":
+        os.system('afplay "' + ten_file + '"')
+    else:
+        os.system('xdg-open "' + ten_file + '"')
+
+
+# ============================================================
 # T17/T18 - Lớp TroLyAo: xử lý lệnh, nghe và nói | Đạt / Diệp
 # ============================================================
 class TroLyAo:
     'Trợ lý ảo nhận lệnh bằng văn bản hoặc giọng nói'
+    so_lan_noi = 0    # T18: đếm số lần phát âm, dùng đặt tên file mp3
 
     def __init__(self, ql_kol, ql_hop_dong):
         self.ql_kol = ql_kol
@@ -571,6 +862,54 @@ class TroLyAo:
             if khop:
                 ket_qua.append(kol)
         return ket_qua
+
+    # ---------------- T18 - Speech to Text | Diệp ----------------
+    def nghe(self):
+        """Ghi âm từ micro và chuyển thành văn bản tiếng Việt."""
+        try:
+            import speech_recognition
+        except ImportError:
+            raise ValueError("Chưa cài thư viện. Chạy: pip install SpeechRecognition PyAudio")
+
+        voice = speech_recognition.Recognizer()
+        try:
+            with speech_recognition.Microphone() as mic:
+                voice.adjust_for_ambient_noise(mic, duration=0.5)
+                audio = voice.listen(mic, timeout=6, phrase_time_limit=8)
+        except speech_recognition.WaitTimeoutError:
+            raise ValueError("Không nghe thấy giọng nói. Vui lòng thử lại.")
+        except (OSError, AttributeError):
+            raise ValueError("Không mở được micro. Kiểm tra micro hoặc cài PyAudio.")
+
+        try:
+            return voice.recognize_google(audio, language="vi-VN")
+        except speech_recognition.UnknownValueError:
+            raise ValueError("Không nhận dạng được giọng nói. Vui lòng nói rõ hơn.")
+        except speech_recognition.RequestError:
+            raise ValueError("Lỗi kết nối dịch vụ nhận dạng giọng nói (cần Internet).")
+
+    # ---------------- T18 - Text to Speech | Diệp ----------------
+    def noi(self, noi_dung):
+        """Đọc câu trả lời bằng gTTS (cần Internet). Nếu lỗi thì thử pyttsx3 (không cần Internet)."""
+        if noi_dung.strip() == "":
+            raise ValueError("Chưa có câu trả lời để đọc.")
+        cau_noi = chuan_bi_cau_noi(noi_dung)
+        try:
+            from gtts import gTTS
+            TroLyAo.so_lan_noi += 1
+            ten_file = os.path.join(THU_MUC_DU_LIEU, "tra_loi_" + str(TroLyAo.so_lan_noi % 5) + ".mp3")
+            tao_thu_muc_neu_chua_co(ten_file)
+            tts = gTTS(text=cau_noi, lang="vi")
+            tts.save(ten_file)
+            phat_file_am_thanh(ten_file)
+        except Exception:
+            try:
+                import pyttsx3
+                engine = pyttsx3.init()
+                engine.say(cau_noi)
+                engine.runAndWait()
+            except Exception:
+                raise ValueError("Không phát được giọng nói. Kiểm tra Internet hoặc cài: pip install gTTS")
 
 
 # ============================================================
@@ -749,9 +1088,190 @@ class GiaoDien:
         self.dat(self.txt_loai, "KOL")
         self.dat(self.txt_nen_tang, "TikTok")
 
-    # T14 - Giao diện quản lý hợp đồng | Diệp (khung, Diệp cài đặt)
+    # ============================================================
+    # T14 - Giao diện quản lý hợp đồng (kèm thống kê T10, cảnh báo T12) | Diệp
+    # ============================================================
     def tao_khu_hop_dong(self):
-        pass
+        self.tao_tieu_de("THÔNG TIN HỢP ĐỒNG", 330, 8, 300)
+        self.txt_ma_hd = self.tao_o_nhap("Mã hợp đồng:", 330, 40)
+        self.txt_hd_ma_kol = self.tao_o_nhap("Mã KOL:", 330, 72)
+        self.txt_chien_dich = self.tao_o_nhap("Chiến dịch:", 330, 104)
+        self.txt_chi_phi = self.tao_o_nhap("Chi phí:", 330, 136)
+        self.txt_doanh_thu = self.tao_o_nhap("Doanh thu:", 330, 168)
+        self.txt_don_hang = self.tao_o_nhap("Số đơn hàng:", 330, 200)
+        self.txt_tuong_tac = self.tao_o_nhap("Lượt tương tác:", 330, 232)
+
+        self.tao_nut("Thêm", self.them_hop_dong, 330, 270, 95)
+        self.tao_nut("Sửa", self.sua_hop_dong, 430, 270, 95)
+        self.tao_nut("Xóa", self.xoa_hop_dong, 530, 270, 95)
+        self.tao_nut("Xem chi tiết theo mã", self.xem_chi_tiet_hop_dong, 330, 305, 145)
+        self.tao_nut("Xóa trắng form", self.xoa_trang_form_hop_dong, 480, 305, 145)
+
+        # Các nút về hợp đồng trong khu phân tích
+        self.tao_nut("Tìm hợp đồng", self.tim_hop_dong, 780, 75, 120)
+        self.tao_nut("Danh sách HĐ", self.hien_thi_hop_dong, 1040, 75, 120)
+        self.tao_nut("HĐ theo ROI", self.sap_xep_hop_dong_roi, 910, 110, 120)
+        self.tao_nut("Thống kê", self.thong_ke, 650, 145, 250)
+        self.tao_nut("Cảnh báo hợp đồng lỗ", self.canh_bao_lo, 910, 145, 250)
+
+    def tao_hop_dong_tu_form(self):
+        return HopDong(self.lay(self.txt_ma_hd), self.lay(self.txt_hd_ma_kol), self.lay(self.txt_chien_dich),
+                       self.lay(self.txt_chi_phi), self.lay(self.txt_doanh_thu),
+                       self.lay(self.txt_don_hang), self.lay(self.txt_tuong_tac))
+
+    def bang_hop_dong(self, danh_sach, tieu_de):
+        dong = [tieu_de, ""]
+        dong.append("Mã".ljust(6) + "KOL".ljust(6) + "Chiến dịch".ljust(22) + "Chi phí".rjust(15)
+                    + "Doanh thu".rjust(15) + "Đơn".rjust(6) + "ROI".rjust(10) + "CPA".rjust(14)
+                    + "Engage".rjust(9))
+        dong.append("-" * 103)
+        for hd in danh_sach:
+            cpa = hd.tinh_cpa()
+            if cpa is None:
+                chuoi_cpa = "Không có"
+            else:
+                chuoi_cpa = dinh_dang_tien(int(cpa))
+            dong.append(hd.ma_hd.ljust(6) + hd.ma_kol.ljust(6) + hd.ten_chien_dich[:21].ljust(22)
+                        + dinh_dang_tien(hd.chi_phi).rjust(15) + dinh_dang_tien(hd.doanh_thu).rjust(15)
+                        + str(hd.so_don_hang).rjust(6) + dinh_dang_phan_tram(hd.tinh_roi()).rjust(10)
+                        + chuoi_cpa.rjust(14)
+                        + dinh_dang_phan_tram(self.ql_hop_dong.engagement_cua(hd)).rjust(9))
+        if len(danh_sach) == 0:
+            dong.append("(Không có dữ liệu)")
+        dong.append("")
+        dong.append("Tổng: " + str(len(danh_sach)) + " hợp đồng")
+        return "\n".join(dong)
+
+    def hien_thi_hop_dong(self):
+        self.hien_thi(self.bang_hop_dong(self.ql_hop_dong.danh_sach, "DANH SÁCH HỢP ĐỒNG"))
+
+    def them_hop_dong(self):
+        try:
+            hd = self.tao_hop_dong_tu_form()
+            self.ql_hop_dong.them(hd)
+        except ValueError as loi:
+            self.bao_loi(loi)
+            return
+        self.hien_thi_hop_dong()
+        messagebox.showinfo("Thành công", "Đã thêm hợp đồng " + hd.ma_hd + ".")
+        if hd.tinh_roi() < 0:
+            messagebox.showwarning("Cảnh báo", "Hợp đồng " + hd.ma_hd + " có ROI âm: "
+                                   + dinh_dang_phan_tram(hd.tinh_roi()))
+
+    def sua_hop_dong(self):
+        try:
+            hd = self.tao_hop_dong_tu_form()
+            self.ql_hop_dong.sua(hd)
+        except ValueError as loi:
+            self.bao_loi(loi)
+            return
+        self.hien_thi_hop_dong()
+        messagebox.showinfo("Thành công", "Đã cập nhật hợp đồng " + hd.ma_hd + ".")
+
+    def xoa_hop_dong(self):
+        ma = chuan_hoa_ma(self.lay(self.txt_ma_hd))
+        if ma == "":
+            self.bao_loi("Vui lòng nhập mã hợp đồng cần xóa.")
+            return
+        if not messagebox.askyesno("Xác nhận", "Bạn có chắc muốn xóa hợp đồng " + ma + "?"):
+            return
+        try:
+            self.ql_hop_dong.xoa(ma)
+        except ValueError as loi:
+            self.bao_loi(loi)
+            return
+        self.xoa_trang_form_hop_dong()
+        self.hien_thi_hop_dong()
+        messagebox.showinfo("Thành công", "Đã xóa hợp đồng " + ma + ".")
+
+    def xem_chi_tiet_hop_dong(self):
+        ma = self.lay(self.txt_ma_hd)
+        if ma == "":
+            self.bao_loi("Vui lòng nhập mã hợp đồng cần xem.")
+            return
+        hd = self.ql_hop_dong.tim_theo_ma(ma)
+        if hd is None:
+            messagebox.showwarning("Không tìm thấy", "Không có hợp đồng mã " + chuan_hoa_ma(ma) + ".")
+            return
+        self.dat(self.txt_ma_hd, hd.ma_hd)
+        self.dat(self.txt_hd_ma_kol, hd.ma_kol)
+        self.dat(self.txt_chien_dich, hd.ten_chien_dich)
+        self.dat(self.txt_chi_phi, hd.chi_phi)
+        self.dat(self.txt_doanh_thu, hd.doanh_thu)
+        self.dat(self.txt_don_hang, hd.so_don_hang)
+        self.dat(self.txt_tuong_tac, hd.luot_tuong_tac)
+        kol = self.ql_kol.tim_theo_ma(hd.ma_kol)
+        cpa = hd.tinh_cpa()
+        if cpa is None:
+            chuoi_cpa = "Không có"
+        else:
+            chuoi_cpa = dinh_dang_tien(int(cpa))
+        dong = ["CHI TIẾT HỢP ĐỒNG " + hd.ma_hd, "",
+                "KOL            : " + str(kol),
+                "Chiến dịch     : " + hd.ten_chien_dich,
+                "Chi phí        : " + dinh_dang_tien(hd.chi_phi),
+                "Doanh thu      : " + dinh_dang_tien(hd.doanh_thu),
+                "Lợi nhuận      : " + dinh_dang_tien(hd.loi_nhuan()),
+                "ROI            : " + dinh_dang_phan_tram(hd.tinh_roi()),
+                "Số đơn hàng    : " + str(hd.so_don_hang),
+                "CPA            : " + chuoi_cpa,
+                "Lượt tương tác : " + str(hd.luot_tuong_tac),
+                "Engagement     : " + dinh_dang_phan_tram(self.ql_hop_dong.engagement_cua(hd))]
+        if hd.tinh_roi() < 0:
+            dong.append("")
+            dong.append("CẢNH BÁO: Hợp đồng đang lỗ!")
+        self.hien_thi("\n".join(dong))
+
+    def xoa_trang_form_hop_dong(self):
+        for txt in [self.txt_ma_hd, self.txt_hd_ma_kol, self.txt_chien_dich, self.txt_chi_phi,
+                    self.txt_doanh_thu, self.txt_don_hang, self.txt_tuong_tac]:
+            self.dat(txt, "")
+
+    def tim_hop_dong(self):
+        ket_qua = self.ql_hop_dong.tim_kiem(self.lay(self.txt_tu_khoa))
+        if len(ket_qua) == 0:
+            messagebox.showinfo("Kết quả tìm kiếm", "Không tìm thấy hợp đồng phù hợp.")
+        self.hien_thi(self.bang_hop_dong(ket_qua, "KẾT QUẢ TÌM HỢP ĐỒNG: '" + self.lay(self.txt_tu_khoa) + "'"))
+
+    def sap_xep_hop_dong_roi(self):
+        self.ql_hop_dong.sap_xep("roi", True)
+        self.hien_thi(self.bang_hop_dong(self.ql_hop_dong.danh_sach, "HỢP ĐỒNG THEO ROI GIẢM DẦN (Insertion Sort)"))
+
+    # T10 - Thống kê trên giao diện | Diệp
+    def thong_ke(self):
+        tk_so = self.ql_hop_dong.thong_ke()
+        cpa = tk_so["cpa_trung_binh"]
+        if cpa is None:
+            chuoi_cpa = "Không có"
+        else:
+            chuoi_cpa = dinh_dang_tien(int(cpa))
+        dong = ["THỐNG KÊ HIỆU QUẢ CHIẾN DỊCH", "",
+                "Số KOL/KOC          : " + str(len(self.ql_kol.danh_sach)),
+                "Số hợp đồng         : " + str(tk_so["so_hop_dong"]),
+                "Tổng chi phí        : " + dinh_dang_tien(tk_so["tong_chi_phi"]),
+                "Tổng doanh thu      : " + dinh_dang_tien(tk_so["tong_doanh_thu"]),
+                "Lợi nhuận           : " + dinh_dang_tien(tk_so["loi_nhuan"]),
+                "ROI tổng            : " + dinh_dang_phan_tram(tk_so["roi_tong"]),
+                "Tổng đơn hàng       : " + str(tk_so["tong_don_hang"]),
+                "CPA trung bình      : " + chuoi_cpa,
+                "Engagement TB       : " + dinh_dang_phan_tram(tk_so["engagement_trung_binh"]),
+                "Số hợp đồng lỗ      : " + str(tk_so["so_hop_dong_lo"])]
+        dem_hang = {"Nano": 0, "Micro": 0, "Macro": 0, "Mega": 0}
+        for kol in self.ql_kol.danh_sach:
+            dem_hang[kol.phan_hang()] += 1
+        dong.append("")
+        dong.append("Phân hạng KOL/KOC   : Nano " + str(dem_hang["Nano"]) + " | Micro " + str(dem_hang["Micro"])
+                    + " | Macro " + str(dem_hang["Macro"]) + " | Mega " + str(dem_hang["Mega"]))
+        self.hien_thi("\n".join(dong))
+
+    # T12 - Cảnh báo hợp đồng ROI âm trên giao diện | Diệp
+    def canh_bao_lo(self):
+        ds_lo = self.ql_hop_dong.hop_dong_lo()
+        if len(ds_lo) == 0:
+            self.hien_thi("CẢNH BÁO HỢP ĐỒNG LỖ\n\nKhông có hợp đồng nào bị lỗ.")
+            return
+        self.hien_thi(self.bang_hop_dong(ds_lo, "CẢNH BÁO: " + str(len(ds_lo)) + " HỢP ĐỒNG CÓ ROI ÂM"))
+        messagebox.showwarning("Cảnh báo", "Có " + str(len(ds_lo)) + " hợp đồng đang lỗ!")
 
     # ============================================================
     # T15 - Giao diện tìm kiếm, sắp xếp, xếp hạng và gợi ý | Đạt
@@ -816,9 +1336,55 @@ class GiaoDien:
         if len(ket_qua) == 0:
             messagebox.showinfo("Gợi ý", "Không có KOL/KOC phù hợp với ngân sách.")
 
-    # T16/T18 - Giao diện trợ lý ảo | Diệp (khung, Diệp cài đặt)
+    # ============================================================
+    # T16/T18 - Giao diện trợ lý ảo và tích hợp giọng nói | Diệp
+    # ============================================================
     def tao_khu_tro_ly(self):
-        pass
+        self.tao_tieu_de("TRỢ LÝ ẢO", 10, 345, 100)
+        tk.Label(self.window, text="Ví dụ: tìm KOL Linh Beauty | gợi ý TikTok 5 triệu | hợp đồng nào lỗ | thống kê | xếp hạng KOL",
+                 anchor="w", fg="gray").place(x=110, y=345, width=760, height=26)
+        self.txt_lenh = tk.Text(self.window, height=1)
+        self.txt_lenh.place(x=10, y=375, width=640, height=28)
+        self.lbl_trang_thai = tk.Label(self.window, text="Sẵn sàng.", anchor="w", fg="blue")
+        self.lbl_trang_thai.place(x=10, y=408, width=1160, height=24)
+        self.tao_nut("Gửi lệnh", self.gui_lenh, 660, 375, 160, 28)
+        self.tao_nut("Nói (micro)", self.nghe_giong_noi, 830, 375, 160, 28)
+        self.tao_nut("Đọc kết quả", self.doc_ket_qua, 1000, 375, 170, 28)
+
+    def gui_lenh(self, cau_lenh=None):
+        if cau_lenh is None:
+            cau_lenh = self.lay(self.txt_lenh)
+        tra_loi = self.tro_ly.xu_ly_lenh(cau_lenh)
+        self.hien_thi("TRỢ LÝ ẢO\n\nBạn    : " + cau_lenh + "\nTrợ lý : " + tra_loi)
+        self.lbl_trang_thai.config(text="Đã xử lý lệnh.")
+        return tra_loi
+
+    def nghe_giong_noi(self):
+        self.lbl_trang_thai.config(text="Đang nghe... hãy nói câu lệnh (tối đa 8 giây).")
+        self.window.update()
+        try:
+            cau_lenh = self.tro_ly.nghe()
+        except ValueError as loi:
+            self.lbl_trang_thai.config(text=str(loi))
+            messagebox.showwarning("Nhận dạng giọng nói", str(loi))
+            return
+        self.dat(self.txt_lenh, cau_lenh)
+        self.gui_lenh(cau_lenh)
+        self.doc_ket_qua()
+
+    def doc_ket_qua(self):
+        if self.tro_ly.cau_tra_loi_cuoi == "":
+            self.lbl_trang_thai.config(text="Chưa có câu trả lời để đọc.")
+            return
+        self.lbl_trang_thai.config(text="Đang đọc câu trả lời...")
+        self.window.update()
+        try:
+            self.tro_ly.noi(self.tro_ly.cau_tra_loi_cuoi)
+        except ValueError as loi:
+            self.lbl_trang_thai.config(text=str(loi))
+            messagebox.showwarning("Phát giọng nói", str(loi))
+            return
+        self.lbl_trang_thai.config(text="Đã đọc xong.")
 
 
 # ============================================================
@@ -826,6 +1392,9 @@ class GiaoDien:
 # ============================================================
 def main():
     thong_bao = []
+    da_tao = tao_du_lieu_mau()
+    if len(da_tao) > 0:
+        thong_bao.append("Đã tạo dữ liệu mẫu: " + ", ".join(da_tao))
 
     ql_kol = QuanLyKOL(FILE_KOL)
     thong_bao += ql_kol.doc_file()
