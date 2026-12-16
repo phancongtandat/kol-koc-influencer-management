@@ -930,7 +930,7 @@ class GiaoDien:
         window.resizable(False, False)
 
         self.tao_tieu_de("KẾT QUẢ", 10, 438, 300)
-        self.txt_ket_qua = tk.Text(window, font=("Courier New", 10), wrap="none")
+        self.txt_ket_qua = tk.Text(window, font=("Courier New", 10), wrap="word", relief="solid", bd=1)
         self.txt_ket_qua.place(x=10, y=465, width=1160, height=305)
 
         self.tao_khu_kol()          # T13 - Đạt
@@ -944,9 +944,9 @@ class GiaoDien:
         tk.Label(self.window, text=noi_dung, font=("Arial", 11, "bold"), anchor="w").place(
             x=x, y=y, width=rong, height=26)
 
-    def tao_o_nhap(self, nhan, x, y, rong_nhan=110, rong_o=190):
+    def tao_o_nhap(self, nhan, x, y, rong_nhan=120, rong_o=180):
         tk.Label(self.window, text=nhan, anchor="w").place(x=x, y=y, width=rong_nhan, height=26)
-        txt = tk.Text(self.window, height=1)
+        txt = tk.Text(self.window, height=1, relief="solid", bd=1)
         txt.place(x=x + rong_nhan, y=y, width=rong_o, height=26)
         return txt
 
@@ -1278,8 +1278,8 @@ class GiaoDien:
     # ============================================================
     def tao_khu_phan_tich(self):
         self.tao_tieu_de("TÌM KIẾM - SẮP XẾP - PHÂN TÍCH", 650, 8, 500)
-        self.txt_tu_khoa = self.tao_o_nhap("Từ khóa:", 650, 40, 70, 160)
-        self.txt_loc_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 40, 70, 210)
+        self.txt_tu_khoa = self.tao_o_nhap("Từ khóa:", 650, 40, 85, 145)
+        self.txt_loc_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 40, 80, 200)
         self.tao_nut("Tìm KOL/KOC", self.tim_kol, 650, 75, 120)
         self.tao_nut("Danh sách KOL", self.hien_thi_kol, 910, 75, 120)
         self.tao_nut("Giá tăng dần", self.sap_xep_gia_tang, 650, 110, 120)
@@ -1287,9 +1287,9 @@ class GiaoDien:
         self.tao_nut("Xếp hạng ROI", self.xep_hang_roi, 1040, 110, 120)
 
         self.tao_tieu_de("GỢI Ý KOL/KOC THEO NGÂN SÁCH", 650, 182, 500)
-        self.txt_ngan_sach = self.tao_o_nhap("Ngân sách:", 650, 212, 70, 160)
-        self.txt_goi_y_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 212, 70, 210)
-        self.txt_goi_y_linh_vuc = self.tao_o_nhap("Lĩnh vực:", 650, 244, 70, 160)
+        self.txt_ngan_sach = self.tao_o_nhap("Ngân sách:", 650, 212, 85, 145)
+        self.txt_goi_y_nen_tang = self.tao_o_nhap("Nền tảng:", 890, 212, 80, 200)
+        self.txt_goi_y_linh_vuc = self.tao_o_nhap("Lĩnh vực:", 650, 244, 85, 145)
         self.dat(self.txt_ngan_sach, "5000000")
         self.tao_nut("Gợi ý", self.goi_y, 890, 244, 280, 28)
 
@@ -1343,7 +1343,7 @@ class GiaoDien:
         self.tao_tieu_de("TRỢ LÝ ẢO", 10, 345, 100)
         tk.Label(self.window, text="Ví dụ: tìm KOL Linh Beauty | gợi ý TikTok 5 triệu | hợp đồng nào lỗ | thống kê | xếp hạng KOL",
                  anchor="w", fg="gray").place(x=110, y=345, width=760, height=26)
-        self.txt_lenh = tk.Text(self.window, height=1)
+        self.txt_lenh = tk.Text(self.window, height=1, relief="solid", bd=1)
         self.txt_lenh.place(x=10, y=375, width=640, height=28)
         self.lbl_trang_thai = tk.Label(self.window, text="Sẵn sàng.", anchor="w", fg="blue")
         self.lbl_trang_thai.place(x=10, y=408, width=1160, height=24)
