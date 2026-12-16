@@ -143,7 +143,45 @@ class KOL:
 
 @dataclass
 class HopDong:
-    pass
+    ma_hd: str
+    ma_kol: str
+    ten_chien_dich: str
+    chi_phi: int
+    doanh_thu: int
+    so_don_hang: int
+    luot_tuong_tac: int
+
+    def __post_init__(self):
+        self.ma_hd = _text(self.ma_hd, 'Ma hop dong')
+        self.ma_kol = _text(self.ma_kol, 'Ma KOL lien ket')
+        self.ten_chien_dich = _text(self.ten_chien_dich, 'Ten chien dich')
+        self.chi_phi = _int(self.chi_phi, 'Chi phi', minimum=1)
+        self.doanh_thu = _int(self.doanh_thu, 'Doanh thu')
+        self.so_don_hang = _int(self.so_don_hang, 'So don hang')
+        self.luot_tuong_tac = _int(self.luot_tuong_tac, 'Luot tuong tac')
+
+    def __str__(self) -> str:
+        return f'{self.ma_hd} - {self.ten_chien_dich} ({self.ma_kol})'
+
+    def to_line(self) -> str:
+        return '|'.join(map(str, (self.ma_hd, self.ma_kol, self.ten_chien_dich, self.chi_phi, self.doanh_thu, self.so_don_hang, self.luot_tuong_tac)))
+
+    @staticmethod
+    def from_line(line: str) -> 'HopDong':
+        f = line.split('|')
+        if len(f) != 7:
+            raise DuLieuLoi('Dong hop dong phai co 7 truong.')
+        return HopDong(*f)
+
+    def roi(self) -> float:
+        return (self.doanh_thu - self.chi_phi) / self.chi_phi * 100
+
+    def cpa(self) -> Optional[float]:
+        return self.chi_phi / self.so_don_hang if self.so_don_hang else None
+
+    def engagement(self, so_follower: int) -> Optional[float]:
+        so_follower = _int(so_follower, 'Followers')
+        return self.luot_tuong_tac / so_follower * 100 if so_follower else None
 
 class QuanLyKOL:
 
@@ -234,7 +272,86 @@ class QuanLyKOL:
         return sorted(result, key=lambda row: (row[1] is None, -(row[1] if row[1] is not None else 0)))
 
 class QuanLyHopDong:
-    pass
+
+    def __init__(self, quan_ly_kol: QuanLyKOL, path: Path=HOPDONG_FILE):
+        self.quan_ly_kol = quan_ly_kol
+        self.path = Path(path)
+        self.danh_sach: list[HopDong] = []
+
+    def _validate_kol(self, hop_dong: HopDong):
+        if not self.quan_ly_kol.tim(hop_dong.ma_kol):
+            raise DuLieuLoi(f'KOL {hop_dong.ma_kol} khong ton tai.')
+
+    def doc_file(self):
+        loaded = []
+        ids = set()
+        for number, line in _load_lines(self.path):
+            try:
+                hd = HopDong.from_line(line)
+                self._validate_kol(hd)
+                if hd.ma_hd in ids:
+                    raise DuLieuLoi('Ma hop dong trung.')
+                ids.add(hd.ma_hd)
+                loaded.append(hd)
+            except DuLieuLoi as exc:
+                raise DuLieuLoi(f'{self.path.name}, dong {number}: {exc}') from exc
+        self.danh_sach = loaded
+        return self.danh_sach
+
+    def ghi_file(self, items: Optional[list[HopDong]]=None):
+        _atomic_write(self.path, [h.to_line() for h in (self.danh_sach if items is None else items)])
+
+    def tim(self, ma_hd: str) -> Optional[HopDong]:
+        i = linear_search(self.danh_sach, ma_hd)
+        return self.danh_sach[i] if i >= 0 else None
+
+    def tim_kiem(self, keyword: str) -> list[HopDong]:
+        key = keyword.strip().casefold()
+        return [h for h in self.danh_sach if any((key in v.casefold() for v in (h.ma_hd, h.ma_kol, h.ten_chien_dich)))]
+
+    def them(self, hop_dong: HopDong):
+        self._validate_kol(hop_dong)
+        if self.tim(hop_dong.ma_hd):
+            raise DuLieuLoi('Ma hop dong da ton tai.')
+        new_items = self.danh_sach + [hop_dong]
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def sua(self, ma_hd: str, hop_dong_moi: HopDong):
+        i = linear_search(self.danh_sach, ma_hd)
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay hop dong can sua.')
+        if hop_dong_moi.ma_hd != ma_hd:
+            raise DuLieuLoi('Khong duoc doi ma hop dong.')
+        self._validate_kol(hop_dong_moi)
+        new_items = self.danh_sach.copy()
+        new_items[i] = hop_dong_moi
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def xoa(self, ma_hd: str):
+        i = linear_search(self.danh_sach, ma_hd)
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay hop dong can xoa.')
+        new_items = self.danh_sach.copy()
+        new_items.pop(i)
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def thong_ke(self) -> dict:
+        cost = sum((h.chi_phi for h in self.danh_sach))
+        revenue = sum((h.doanh_thu for h in self.danh_sach))
+        return {'so_hop_dong': len(self.danh_sach), 'tong_chi_phi': cost, 'tong_doanh_thu': revenue, 'so_hop_dong_lo': sum((1 for h in self.danh_sach if h.roi() < 0)), 'roi_tong': (revenue - cost) / cost * 100 if cost else None}
+
+    def hop_dong_lo(self) -> list[HopDong]:
+        return [h for h in self.danh_sach if h.roi() < 0]
+
+def linear_search(items: list, ma: str, attribute: str='ma_hd') -> int:
+    """Tim kiem tuyen tinh: vi tri dau tien, hoac -1 neu khong thay."""
+    for index, item in enumerate(items):
+        if getattr(item, attribute) == ma:
+            return index
+    return -1
 
 def insertion_sort(kols: list[KOL], tieu_chi: str='gia_booking', giam_dan: bool=False) -> list[KOL]:
     """Insertion Sort on dinh, sua truc tiep danh sach, tra ve chinh danh sach."""
@@ -257,6 +374,14 @@ def _normalize(s: str) -> str:
     text = unicodedata.normalize('NFD', s.lower())
     text = ''.join((c for c in text if unicodedata.category(c) != 'Mn'))
     return text.replace('đ', 'd')
+
+def _prepare_vietnamese_speech(text: str) -> str:
+    """Chuyen viet tat kinh doanh thanh tu de giong Viet doc ro rang."""
+    replacements = (('\\bKOL/KOC\\b', 'người ảnh hưởng và người sáng tạo nội dung'), ('\\bKOL\\b', 'người ảnh hưởng'), ('\\bKOC\\b', 'người sáng tạo nội dung'), ('\\bROI\\b', 'tỷ suất hoàn vốn'), ('\\bCPA\\b', 'chi phí trên mỗi đơn hàng'), ('\\bEngagement\\b', 'tỷ lệ tương tác'), ('(?<=\\d)\\s*đ\\b', ' đồng'))
+    result = text
+    for pattern, replacement in replacements:
+        result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
+    return result
 
 class TroLyAo:
 
@@ -296,6 +421,64 @@ class TroLyAo:
             found = [k for k in self.quan_ly_kol.danh_sach if search in _normalize(k.ten) or search in _normalize(k.ma_kol)]
             return 'Tìm thấy: ' + '; '.join((str(k) for k in found[:5])) if found else 'Không tìm thấy KOL/KOC.'
         return 'Không hiểu câu lệnh. Hãy thử: tìm KOL An Nguyen, hợp đồng lỗ, gợi ý 3 triệu.'
+
+    @staticmethod
+    def nghe() -> str:
+        try:
+            import speech_recognition as sr
+        except ImportError:
+            raise DuLieuLoi('Thiếu SpeechRecognition. Cài bằng pip install SpeechRecognition.') from None
+        try:
+            recognizer = sr.Recognizer()
+            with sr.Microphone() as source:
+                recognizer.adjust_for_ambient_noise(source, duration=0.5)
+                audio = recognizer.listen(source, timeout=6, phrase_time_limit=8)
+            return recognizer.recognize_google(audio, language='vi-VN')
+        except sr.WaitTimeoutError:
+            raise DuLieuLoi('Không phát hiện giọng nói trong thời gian chờ.') from None
+        except sr.UnknownValueError:
+            raise DuLieuLoi('Không nhận dạng được giọng nói.') from None
+        except sr.RequestError as exc:
+            raise DuLieuLoi(f'Lỗi dịch vụ nhận dạng âm thanh: {exc}') from exc
+        except (OSError, AttributeError) as exc:
+            raise DuLieuLoi(f'Không mở được microphone: {exc}') from exc
+
+    @staticmethod
+    def noi(noi_dung: str, output_file: str | None=None) -> None:
+        """Tong hop tieng Viet bang Google TTS; khong su dung giong macOS.
+
+        Neu output_file duoc truyen vao, giu MP3 lai de nghe/kiem tra.
+        """
+        if not noi_dung or not noi_dung.strip():
+            return
+        try:
+            from gtts import gTTS
+        except ImportError:
+            raise DuLieuLoi('Chưa cài gTTS. Chạy: python -m pip install gTTS') from None
+        audio_path = None
+        remove_after = output_file is None
+        try:
+            if output_file:
+                audio_path = str(Path(output_file).expanduser().resolve())
+            else:
+                with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as temp:
+                    audio_path = temp.name
+            speech_text = _prepare_vietnamese_speech(noi_dung)
+            print('[TTS] Bộ tổng hợp: gTTS; ngôn ngữ: vi; miền: com.vn', flush=True)
+            print(f'[TTS] Nội dung đọc: {speech_text}', flush=True)
+            gTTS(text=speech_text, lang='vi', tld='com.vn', slow=False).save(audio_path)
+            if sys.platform == 'darwin':
+                subprocess.run(['/usr/bin/afplay', audio_path], check=True, timeout=120, capture_output=True, text=True)
+            else:
+                print(f'[TTS] File âm thanh: {audio_path}', flush=True)
+        except Exception as exc:
+            raise DuLieuLoi(f'Không thể phát giọng tiếng Việt: {exc}. Kiểm tra kết nối Internet.') from exc
+        finally:
+            if remove_after and audio_path:
+                try:
+                    os.unlink(audio_path)
+                except OSError:
+                    pass
 
 class GiaoDien:
     KOL_COLS = ('ma_kol', 'ten', 'loai', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'phan_hang')
@@ -485,10 +668,154 @@ class GiaoDien:
             lines.append(f'{kol.ma_kol} | {kol.ten} | {kol.nen_tang} | {kol.linh_vuc} | {_money(kol.gia_booking)}')
         self._write_analytics('\n'.join(lines))
 
+    def _hd_tab(self):
+        frame = self.tabs['Hợp đồng']
+        form = self.ttk.LabelFrame(frame, text='Thông tin hợp đồng', padding=8)
+        form.pack(fill='x')
+        self.hd_fields = self._form(form, (('ma_hd', 'Mã hợp đồng', ''), ('ma_kol', 'Mã KOL', ''), ('ten_chien_dich', 'Chiến dịch', ''), ('chi_phi', 'Chi phí', '1'), ('doanh_thu', 'Doanh thu', '0'), ('so_don_hang', 'Số đơn hàng', '0'), ('luot_tuong_tac', 'Lượt tương tác', '0')))
+        self._button_row(frame, (('Thêm', lambda: self._safe(self._add_hd, 'Đã thêm hợp đồng.')), ('Sửa', lambda: self._safe(self._edit_hd, 'Đã sửa hợp đồng.')), ('Xóa', lambda: self._safe(self._delete_hd, 'Đã xóa hợp đồng.')), ('Làm mới', self.refresh_all)))
+        filter_row = self.ttk.Frame(frame)
+        filter_row.pack(fill='x')
+        self.ttk.Label(filter_row, text='Tìm mã HĐ, mã KOL, chiến dịch:').pack(side='left')
+        self.hd_search = self.tk.StringVar()
+        self.ttk.Entry(filter_row, textvariable=self.hd_search, width=27).pack(side='left', padx=5)
+        self.ttk.Button(filter_row, text='Tìm', command=self.refresh_hd).pack(side='left')
+        self.hd_tree = self._tree(frame, self.HD_COLS)
+        self.hd_tree.bind('<<TreeviewSelect>>', self._select_hd)
+
+    def _hd_object(self):
+        f = self.hd_fields
+        return HopDong(*(f[key].get() for key in ('ma_hd', 'ma_kol', 'ten_chien_dich', 'chi_phi', 'doanh_thu', 'so_don_hang', 'luot_tuong_tac')))
+
+    def _add_hd(self):
+        self.ql_hd.them(self._hd_object())
+
+    def _edit_hd(self):
+        obj = self._hd_object()
+        self.ql_hd.sua(obj.ma_hd, obj)
+
+    def _delete_hd(self):
+        from tkinter import messagebox
+        ma = self.hd_fields['ma_hd'].get().strip()
+        if not messagebox.askyesno('Xác nhận', f'Bạn có chắc muốn xóa hợp đồng {ma}?', parent=self.root):
+            return
+        self.ql_hd.xoa(ma)
+
+    def _select_hd(self, _event=None):
+        selected = self.hd_tree.selection()
+        if not selected:
+            return
+        obj = self.ql_hd.tim(self.hd_tree.item(selected[0], 'values')[0])
+        if obj:
+            for key, entry in self.hd_fields.items():
+                entry.delete(0, 'end')
+                entry.insert(0, str(getattr(obj, key)))
+
+    def refresh_hd(self):
+        self.hd_tree.delete(*self.hd_tree.get_children())
+        for h in self.ql_hd.tim_kiem(self.hd_search.get()):
+            self.hd_tree.insert('', 'end', values=(h.ma_hd, h.ma_kol, h.ten_chien_dich, h.chi_phi, h.doanh_thu, h.so_don_hang, h.luot_tuong_tac, _percent(h.roi())))
+
+    def _assistant_tab(self):
+        frame = self.tabs['Trợ lý ảo']
+        self.ttk.Label(frame, text='Thử lệnh: Tìm KOL An Nguyen | Hợp đồng lỗ | Gợi ý 3 triệu').pack(anchor='w')
+        self.command_var = self.tk.StringVar()
+        self.ttk.Entry(frame, textvariable=self.command_var, width=90).pack(fill='x', pady=8)
+        self._button_row(frame, (('Xử lý lệnh văn bản', self._handle_typed), ('Nghe từ microphone', self._start_listening), ('Đọc kết quả', self._start_speaking)))
+        self.voice_status = self.tk.StringVar(value='Sẵn sàng. Chức năng giọng nói cần cài đặt thư viện hỗ trợ.')
+        self.ttk.Label(frame, textvariable=self.voice_status).pack(anchor='w', pady=5)
+        self.assistant_output = self.tk.Text(frame, height=15, wrap='word')
+        self.assistant_output.pack(fill='both', expand=True)
+        self.assistant_last = ''
+        self._voice_busy = False
+        self._voice_results = queue.Queue()
+        self.root.after(100, self._poll_voice_results)
+
+    def refresh_all(self):
+        self.refresh_kol()
+        self.refresh_hd()
+        data = self.ql_hd.thong_ke()
+        self.stats_var.set(f"KOL/KOC: {len(self.ql_kol.danh_sach)}  |  Hợp đồng: {data['so_hop_dong']}  |  Hợp đồng lỗ: {data['so_hop_dong_lo']}  |  ROI tổng: {_percent(data['roi_tong'])}")
+
+    def _poll_voice_results(self):
+        try:
+            while True:
+                callback, result, error = self._voice_results.get_nowait()
+                self._voice_busy = False
+                self.voice_status.set(error or 'Hoàn thành.')
+                if callback is not None and error is None:
+                    callback(result)
+        except queue.Empty:
+            pass
+        try:
+            self.root.after(100, self._poll_voice_results)
+        except self.tk.TclError:
+            pass
+
+    def _show_assistant(self, command, response):
+        self.assistant_last = response
+        self.assistant_output.insert('end', f'Bạn: {command}\nTrợ lý: {response}\n\n')
+        self.assistant_output.see('end')
+
+    def _handle_typed(self):
+        command = self.command_var.get()
+        self._show_assistant(command, self.tro_ly.xu_ly_lenh(command))
+
+    def _run_voice(self, action, callback):
+        if self._voice_busy:
+            return
+        self._voice_busy = True
+        self.voice_status.set('Đang xử lý âm thanh...')
+
+        def worker():
+            try:
+                result = action()
+                self._voice_results.put((callback, result, None))
+            except Exception as exc:
+                self._voice_results.put((callback, None, str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _start_listening(self):
+
+        def received(command):
+            self.command_var.set(command)
+            response = self.tro_ly.xu_ly_lenh(command)
+            self._show_assistant(command, response)
+            self._start_speaking()
+        self._run_voice(self.tro_ly.nghe, received)
+
+    def _start_speaking(self):
+        if not self.assistant_last:
+            self.voice_status.set('Chưa có câu trả lời để đọc.')
+            return
+        self._run_voice(lambda: self.tro_ly.noi(self.assistant_last), None)
+
 def main():
-    import tkinter as tk
-    root = tk.Tk()
-    GiaoDien(root)
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+    except ImportError:
+        print('Chưa cài Tkinter. Vui lòng dùng Python có hỗ trợ Tkinter để mở giao diện.')
+        return
+    try:
+        quan_ly_kol = QuanLyKOL()
+        quan_ly_kol.doc_file()
+        quan_ly_hd = QuanLyHopDong(quan_ly_kol)
+        quan_ly_hd.doc_file()
+        tro_ly = TroLyAo(quan_ly_kol, quan_ly_hd)
+    except DuLieuLoi as exc:
+        print(f'Lỗi khi khởi động: {exc}')
+        return
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        print(f'Không mở được giao diện Tkinter: {exc}')
+        return
+    GiaoDien(root, quan_ly_kol, quan_ly_hd, tro_ly)
     root.mainloop()
 if __name__ == '__main__':
-    main()
+    if '--test-voice' in sys.argv:
+        TroLyAo.noi('Xin chào. Tôi là trợ lý quản lý người ảnh hưởng. Hôm nay tôi đang phát âm bằng tiếng Việt. Chiến dịch có doanh thu ba triệu đồng.', output_file='kiem_tra_giong_viet.mp3')
+        print('[TTS] Đã lưu file kiem_tra_giong_viet.mp3', flush=True)
+    else:
+        main()
