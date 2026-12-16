@@ -299,6 +299,35 @@ class QuanLyHopDong:
         key = keyword.strip().casefold()
         return [h for h in self.danh_sach if any((key in v.casefold() for v in (h.ma_hd, h.ma_kol, h.ten_chien_dich)))]
 
+    def them(self, hop_dong: HopDong):
+        self._validate_kol(hop_dong)
+        if self.tim(hop_dong.ma_hd):
+            raise DuLieuLoi('Ma hop dong da ton tai.')
+        new_items = self.danh_sach + [hop_dong]
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def sua(self, ma_hd: str, hop_dong_moi: HopDong):
+        i = linear_search(self.danh_sach, ma_hd)
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay hop dong can sua.')
+        if hop_dong_moi.ma_hd != ma_hd:
+            raise DuLieuLoi('Khong duoc doi ma hop dong.')
+        self._validate_kol(hop_dong_moi)
+        new_items = self.danh_sach.copy()
+        new_items[i] = hop_dong_moi
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
+    def xoa(self, ma_hd: str):
+        i = linear_search(self.danh_sach, ma_hd)
+        if i == -1:
+            raise DuLieuLoi('Khong tim thay hop dong can xoa.')
+        new_items = self.danh_sach.copy()
+        new_items.pop(i)
+        self.ghi_file(new_items)
+        self.danh_sach = new_items
+
 def linear_search(items: list, ma: str, attribute: str='ma_hd') -> int:
     """Tim kiem tuyen tinh: vi tri dau tien, hoac -1 neu khong thay."""
     for index, item in enumerate(items):
