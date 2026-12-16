@@ -375,6 +375,14 @@ def _normalize(s: str) -> str:
     text = ''.join((c for c in text if unicodedata.category(c) != 'Mn'))
     return text.replace('đ', 'd')
 
+def _prepare_vietnamese_speech(text: str) -> str:
+    """Chuyen viet tat kinh doanh thanh tu de giong Viet doc ro rang."""
+    replacements = (('\\bKOL/KOC\\b', 'người ảnh hưởng và người sáng tạo nội dung'), ('\\bKOL\\b', 'người ảnh hưởng'), ('\\bKOC\\b', 'người sáng tạo nội dung'), ('\\bROI\\b', 'tỷ suất hoàn vốn'), ('\\bCPA\\b', 'chi phí trên mỗi đơn hàng'), ('\\bEngagement\\b', 'tỷ lệ tương tác'), ('(?<=\\d)\\s*đ\\b', ' đồng'))
+    result = text
+    for pattern, replacement in replacements:
+        result = re.sub(pattern, replacement, result, flags=re.IGNORECASE)
+    return result
+
 class TroLyAo:
 
     def __init__(self, quan_ly_kol: QuanLyKOL, quan_ly_hd: QuanLyHopDong):
@@ -413,6 +421,64 @@ class TroLyAo:
             found = [k for k in self.quan_ly_kol.danh_sach if search in _normalize(k.ten) or search in _normalize(k.ma_kol)]
             return 'Tìm thấy: ' + '; '.join((str(k) for k in found[:5])) if found else 'Không tìm thấy KOL/KOC.'
         return 'Không hiểu câu lệnh. Hãy thử: tìm KOL An Nguyen, hợp đồng lỗ, gợi ý 3 triệu.'
+
+    @staticmethod
+    def nghe() -> str:
+        try:
+            import speech_recognition as sr
+        except ImportError:
+            raise DuLieuLoi('Thiếu SpeechRecognition. Cài bằng pip install SpeechRecognition.') from None
+        try:
+            recognizer = sr.Recognizer()
+            with sr.Microphone() as source:
+                recognizer.adjust_for_ambient_noise(source, duration=0.5)
+                audio = recognizer.listen(source, timeout=6, phrase_time_limit=8)
+            return recognizer.recognize_google(audio, language='vi-VN')
+        except sr.WaitTimeoutError:
+            raise DuLieuLoi('Không phát hiện giọng nói trong thời gian chờ.') from None
+        except sr.UnknownValueError:
+            raise DuLieuLoi('Không nhận dạng được giọng nói.') from None
+        except sr.RequestError as exc:
+            raise DuLieuLoi(f'Lỗi dịch vụ nhận dạng âm thanh: {exc}') from exc
+        except (OSError, AttributeError) as exc:
+            raise DuLieuLoi(f'Không mở được microphone: {exc}') from exc
+
+    @staticmethod
+    def noi(noi_dung: str, output_file: str | None=None) -> None:
+        """Tong hop tieng Viet bang Google TTS; khong su dung giong macOS.
+
+        Neu output_file duoc truyen vao, giu MP3 lai de nghe/kiem tra.
+        """
+        if not noi_dung or not noi_dung.strip():
+            return
+        try:
+            from gtts import gTTS
+        except ImportError:
+            raise DuLieuLoi('Chưa cài gTTS. Chạy: python -m pip install gTTS') from None
+        audio_path = None
+        remove_after = output_file is None
+        try:
+            if output_file:
+                audio_path = str(Path(output_file).expanduser().resolve())
+            else:
+                with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as temp:
+                    audio_path = temp.name
+            speech_text = _prepare_vietnamese_speech(noi_dung)
+            print('[TTS] Bộ tổng hợp: gTTS; ngôn ngữ: vi; miền: com.vn', flush=True)
+            print(f'[TTS] Nội dung đọc: {speech_text}', flush=True)
+            gTTS(text=speech_text, lang='vi', tld='com.vn', slow=False).save(audio_path)
+            if sys.platform == 'darwin':
+                subprocess.run(['/usr/bin/afplay', audio_path], check=True, timeout=120, capture_output=True, text=True)
+            else:
+                print(f'[TTS] File âm thanh: {audio_path}', flush=True)
+        except Exception as exc:
+            raise DuLieuLoi(f'Không thể phát giọng tiếng Việt: {exc}. Kiểm tra kết nối Internet.') from exc
+        finally:
+            if remove_after and audio_path:
+                try:
+                    os.unlink(audio_path)
+                except OSError:
+                    pass
 
 class GiaoDien:
     KOL_COLS = ('ma_kol', 'ten', 'loai', 'nen_tang', 'linh_vuc', 'so_nguoi_theo_doi', 'gia_booking', 'phan_hang')
@@ -652,23 +718,77 @@ class GiaoDien:
 
     def _assistant_tab(self):
         frame = self.tabs['Trợ lý ảo']
-        self.ttk.Label(frame, text='Trợ lý ảo: tích hợp âm thanh ở T18').pack(anchor='w')
+        self.ttk.Label(frame, text='Thử lệnh: Tìm KOL An Nguyen | Hợp đồng lỗ | Gợi ý 3 triệu').pack(anchor='w')
         self.command_var = self.tk.StringVar()
-        self.ttk.Entry(frame, textvariable=self.command_var).pack(fill='x')
-        self._button_row(frame, [('Xử lý lệnh', lambda: self._show_assistant())])
-        self.assistant_output = self.tk.Text(frame, height=14)
+        self.ttk.Entry(frame, textvariable=self.command_var, width=90).pack(fill='x', pady=8)
+        self._button_row(frame, (('Xử lý lệnh văn bản', self._handle_typed), ('Nghe từ microphone', self._start_listening), ('Đọc kết quả', self._start_speaking)))
+        self.voice_status = self.tk.StringVar(value='Sẵn sàng. Chức năng giọng nói cần cài đặt thư viện hỗ trợ.')
+        self.ttk.Label(frame, textvariable=self.voice_status).pack(anchor='w', pady=5)
+        self.assistant_output = self.tk.Text(frame, height=15, wrap='word')
         self.assistant_output.pack(fill='both', expand=True)
-
-    def _show_assistant(self):
-        command = self.command_var.get()
-        response = self.tro_ly.xu_ly_lenh(command)
-        self.assistant_output.insert('end', f'Bạn: {command}\nTrợ lý: {response}\n\n')
+        self.assistant_last = ''
+        self._voice_busy = False
+        self._voice_results = queue.Queue()
+        self.root.after(100, self._poll_voice_results)
 
     def refresh_all(self):
         self.refresh_kol()
         self.refresh_hd()
         data = self.ql_hd.thong_ke()
         self.stats_var.set(f"KOL/KOC: {len(self.ql_kol.danh_sach)}  |  Hợp đồng: {data['so_hop_dong']}  |  Hợp đồng lỗ: {data['so_hop_dong_lo']}  |  ROI tổng: {_percent(data['roi_tong'])}")
+
+    def _poll_voice_results(self):
+        try:
+            while True:
+                callback, result, error = self._voice_results.get_nowait()
+                self._voice_busy = False
+                self.voice_status.set(error or 'Hoàn thành.')
+                if callback is not None and error is None:
+                    callback(result)
+        except queue.Empty:
+            pass
+        try:
+            self.root.after(100, self._poll_voice_results)
+        except self.tk.TclError:
+            pass
+
+    def _show_assistant(self, command, response):
+        self.assistant_last = response
+        self.assistant_output.insert('end', f'Bạn: {command}\nTrợ lý: {response}\n\n')
+        self.assistant_output.see('end')
+
+    def _handle_typed(self):
+        command = self.command_var.get()
+        self._show_assistant(command, self.tro_ly.xu_ly_lenh(command))
+
+    def _run_voice(self, action, callback):
+        if self._voice_busy:
+            return
+        self._voice_busy = True
+        self.voice_status.set('Đang xử lý âm thanh...')
+
+        def worker():
+            try:
+                result = action()
+                self._voice_results.put((callback, result, None))
+            except Exception as exc:
+                self._voice_results.put((callback, None, str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _start_listening(self):
+
+        def received(command):
+            self.command_var.set(command)
+            response = self.tro_ly.xu_ly_lenh(command)
+            self._show_assistant(command, response)
+            self._start_speaking()
+        self._run_voice(self.tro_ly.nghe, received)
+
+    def _start_speaking(self):
+        if not self.assistant_last:
+            self.voice_status.set('Chưa có câu trả lời để đọc.')
+            return
+        self._run_voice(lambda: self.tro_ly.noi(self.assistant_last), None)
 
 def main():
     try:
@@ -694,4 +814,8 @@ def main():
     GiaoDien(root, quan_ly_kol, quan_ly_hd, tro_ly)
     root.mainloop()
 if __name__ == '__main__':
-    main()
+    if '--test-voice' in sys.argv:
+        TroLyAo.noi('Xin chào. Tôi là trợ lý quản lý người ảnh hưởng. Hôm nay tôi đang phát âm bằng tiếng Việt. Chiến dịch có doanh thu ba triệu đồng.', output_file='kiem_tra_giong_viet.mp3')
+        print('[TTS] Đã lưu file kiem_tra_giong_viet.mp3', flush=True)
+    else:
+        main()
