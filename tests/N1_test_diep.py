@@ -9,7 +9,7 @@ import shutil
 import tempfile
 import unittest
 
-from main import (KOL, HopDong, QuanLyKOL, QuanLyHopDong, TroLyAo, linear_search,
+from N1_code import (KOL, HopDong, QuanLyKOL, QuanLyHopDong, TroLyAo, linear_search,
                   tao_du_lieu_mau, chuan_bi_cau_noi)
 
 

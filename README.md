@@ -1,4 +1,4 @@
-# HỆ THỐNG QUẢN LÝ KOL/KOC VÀ CHIẾN DỊCH INFLUENCER MARKETING
+# NHÓM 1 - HỆ THỐNG QUẢN LÝ KOL/KOC VÀ CHIẾN DỊCH INFLUENCER MARKETING
 
 Ứng dụng Python hỗ trợ quản lý KOL/KOC, hợp đồng Influencer Marketing, phân tích hiệu quả chiến dịch và tích hợp trợ lý ảo tiếng Việt.
 
@@ -27,14 +27,14 @@
 
 ```text
 kol-koc-influencer-management/
-├── main.py
+├── N1_code.py
 ├── data/
 │   ├── kol.txt
 │   └── hopdong.txt
 ├── tests/
-│   ├── test_main.py
-│   ├── test_diep_tasks.py
-│   └── test_cases.md
+│   ├── N1_test_dat.py
+│   ├── N1_test_diep.py
+│   └── N1_test_cases.md
 ├── .github/
 │   ├── CODEOWNERS
 │   └── pull_request_template.md
@@ -43,7 +43,7 @@ kol-koc-influencer-management/
 └── README.md
 ```
 
-Toàn bộ lớp OOP, thuật toán, xử lý nghiệp vụ và giao diện ứng dụng được triển khai trong `main.py`.
+Toàn bộ lớp OOP, thuật toán, xử lý nghiệp vụ và giao diện ứng dụng được triển khai trong `N1_code.py`.
 
 ## 4. Cài đặt và sử dụng
 
@@ -154,7 +154,7 @@ Nếu gặp lỗi `error: externally-managed-environment` (thường gặp với
 ### 4.6. Chạy ứng dụng
 
 ```bash
-python main.py
+python N1_code.py
 ```
 
 Những lần sau (macOS / Linux):
@@ -162,7 +162,7 @@ Những lần sau (macOS / Linux):
 ```bash
 cd kol-koc-influencer-management
 source .venv/bin/activate
-python main.py
+python N1_code.py
 ```
 
 Lần chạy đầu, nếu `data/kol.txt` và `data/hopdong.txt` chưa có hoặc rỗng, ứng dụng tự tạo dữ liệu mẫu.
@@ -188,10 +188,10 @@ Lần chạy đầu, nếu `data/kol.txt` và `data/hopdong.txt` chưa có hoặ
 ### 4.9. Chạy kiểm thử
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p "N1_test*.py" -v
 ```
 
-Kiểm thử tự động không cần giao diện, micro hay Internet. Danh sách trường hợp kiểm thử và kết quả: `tests/test_cases.md`.
+Kiểm thử tự động không cần giao diện, micro hay Internet. Danh sách trường hợp kiểm thử và kết quả: `tests/N1_test_cases.md`.
 
 ## 5. Phân chia công việc
 

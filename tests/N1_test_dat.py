@@ -8,8 +8,8 @@ import shutil
 import tempfile
 import unittest
 
-import main
-from main import KOL, QuanLyKOL, QuanLyHopDong, TroLyAo, insertion_sort, bo_dau, doc_so_tien
+import N1_code as main
+from N1_code import KOL, QuanLyKOL, QuanLyHopDong, TroLyAo, insertion_sort, bo_dau, doc_so_tien
 
 
 def tao_kol(ma, gia=1000000, followers=5000, ten="Test", loai="KOL", nen_tang="TikTok", linh_vuc="Làm đẹp"):
