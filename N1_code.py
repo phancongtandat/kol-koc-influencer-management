@@ -20,9 +20,7 @@ except ImportError:
     tk = None
 
 
-# ============================================================
-# T00 - Khung chương trình: đường dẫn file, hằng số | Đạt
-# ============================================================
+# T00 - Khung chương trình | Đạt
 THU_MUC = os.path.dirname(os.path.abspath(__file__))
 THU_MUC_DU_LIEU = os.path.join(THU_MUC, "data")
 FILE_KOL = os.path.join(THU_MUC_DU_LIEU, "kol.txt")
@@ -30,10 +28,7 @@ FILE_HOP_DONG = os.path.join(THU_MUC_DU_LIEU, "hopdong.txt")
 DANH_SACH_NEN_TANG = ["TikTok", "Facebook", "YouTube", "Instagram"]
 
 
-# ============================================================
-# T00 - Các hàm kiểm tra và định dạng dữ liệu dùng chung | Đạt
-# (báo lỗi bằng ValueError giống bài giảng xử lý lỗi nhập liệu)
-# ============================================================
+# T00 - Kiểm tra và định dạng dữ liệu | Đạt
 def kiem_tra_chuoi(gia_tri, ten_truong):
     """Kiểm tra chuỗi không trống và không chứa dấu | (dấu phân cách trong file)."""
     gia_tri = str(gia_tri).strip()
@@ -85,9 +80,7 @@ def tao_thu_muc_neu_chua_co(ten_file):
         os.makedirs(thu_muc)
 
 
-# ============================================================
 # T02 - Lớp KOL và phân hạng | Đạt
-# ============================================================
 class KOL:
     'Lớp lưu thông tin một người ảnh hưởng (KOL hoặc KOC)'
 
@@ -132,9 +125,7 @@ class KOL:
         return self.ma_kol + " - " + self.ten + " (" + self.loai + ", " + self.phan_hang() + ")"
 
 
-# ============================================================
-# T03 - Lớp HopDong (chiến dịch hợp tác với KOL) | Diệp
-# ============================================================
+# T03 - Lớp HopDong | Diệp
 class HopDong:
     'Lớp lưu thông tin một hợp đồng/chiến dịch với KOL'
 
@@ -147,7 +138,7 @@ class HopDong:
         self.so_don_hang = kiem_tra_so_nguyen(so_don_hang, "Số đơn hàng", 0)
         self.luot_tuong_tac = kiem_tra_so_nguyen(luot_tuong_tac, "Lượt tương tác", 0)
 
-    # T10 - Các chỉ số của một hợp đồng | Diệp
+    # T10 - Chỉ số hợp đồng | Diệp
     def loi_nhuan(self):
         return self.doanh_thu - self.chi_phi
 
@@ -175,9 +166,7 @@ class HopDong:
         return self.ma_hd + " - " + self.ten_chien_dich + " (" + self.ma_kol + ")"
 
 
-# ============================================================
-# T11 - Lớp một dòng trong bảng xếp hạng | Đạt
-# ============================================================
+# T11 - Lớp DongXepHang | Đạt
 class DongXepHang:
     'Một dòng trong bảng xếp hạng KOL theo ROI tổng hợp'
 
@@ -187,9 +176,7 @@ class DongXepHang:
         self.so_hop_dong = so_hop_dong
 
 
-# ============================================================
-# T09 - Thuật toán Linear Search (tìm kiếm tuyến tính) | Diệp
-# ============================================================
+# T09 - Linear Search | Diệp
 def linear_search(danh_sach, ma, thuoc_tinh):
     """Duyệt lần lượt từng phần tử, trả về vị trí đầu tiên có mã trùng, không có thì trả về -1.
     thuoc_tinh = "ma_kol" (danh sách KOL) hoặc "ma_hd" (danh sách hợp đồng)."""
@@ -203,9 +190,7 @@ def linear_search(danh_sach, ma, thuoc_tinh):
     return -1
 
 
-# ============================================================
-# T08 - Thuật toán Insertion Sort (sắp xếp chèn) | Đạt
-# ============================================================
+# T08 - Insertion Sort | Đạt
 def lay_gia_tri(doi_tuong, tieu_chi):
     """Lấy giá trị dùng để so sánh khi sắp xếp."""
     if tieu_chi == "gia_booking":
@@ -240,9 +225,7 @@ def insertion_sort(danh_sach, tieu_chi, giam_dan=False):
     return danh_sach
 
 
-# ============================================================
-# T01 - Khởi tạo dữ liệu TXT và dữ liệu mẫu | Diệp
-# ============================================================
+# T01 - Khởi tạo tệp TXT và dữ liệu mẫu | Diệp
 DU_LIEU_KOL_MAU = [
     "K01|Linh Beauty|KOL|TikTok|Làm đẹp|850000|25000000",
     "K02|Minh Tech Review|KOL|YouTube|Công nghệ|1200000|40000000",
@@ -305,9 +288,7 @@ def tao_du_lieu_mau(file_kol=FILE_KOL, file_hop_dong=FILE_HOP_DONG):
     return da_tao
 
 
-# ============================================================
 # T04/T06/T11 - Lớp QuanLyKOL | Đạt
-# ============================================================
 class QuanLyKOL:
     'Quản lý danh sách KOL/KOC và file kol.txt'
 
@@ -315,7 +296,7 @@ class QuanLyKOL:
         self.ten_file = ten_file
         self.danh_sach = []
 
-    # ---------------- T04 - Đọc/ghi kol.txt | Đạt ----------------
+    # T04 - Đọc và ghi kol.txt | Đạt
     def doc_file(self):
         """Đọc file, bỏ qua dòng lỗi. Trả về danh sách thông báo lỗi (rỗng nếu không có lỗi)."""
         self.danh_sach = []
@@ -362,7 +343,7 @@ class QuanLyKOL:
         except OSError:
             raise ValueError("Không thể ghi file " + os.path.basename(self.ten_file) + ".")
 
-    # ---------------- T06 - CRUD KOL/KOC | Đạt ----------------
+    # T06 - CRUD KOL/KOC | Đạt
     def tim_theo_ma(self, ma_kol):
         vi_tri = linear_search(self.danh_sach, chuan_hoa_ma(ma_kol), "ma_kol")
         if vi_tri == -1:
@@ -408,12 +389,12 @@ class QuanLyKOL:
                 ket_qua.append(kol)
         return ket_qua
 
-    # ---------------- T08 - Sắp xếp KOL | Đạt ----------------
+    # T08 - Sắp xếp KOL/KOC | Đạt
     def sap_xep(self, tieu_chi, giam_dan=False):
         insertion_sort(self.danh_sach, tieu_chi, giam_dan)
         return self.danh_sach
 
-    # ---------------- T11 - Gợi ý và xếp hạng KOL/KOC | Đạt ----------------
+    # T11 - Gợi ý và xếp hạng KOL/KOC | Đạt
     def goi_y(self, ngan_sach, nen_tang="", linh_vuc=""):
         """Gợi ý KOL có giá booking trong ngân sách, ưu tiên nhiều người theo dõi."""
         ngan_sach = kiem_tra_so_nguyen(ngan_sach, "Ngân sách", 1)
@@ -447,9 +428,7 @@ class QuanLyKOL:
         return co_roi + chua_co
 
 
-# ============================================================
 # T05/T07/T10/T12 - Lớp QuanLyHopDong | Diệp
-# ============================================================
 class QuanLyHopDong:
     'Quản lý danh sách hợp đồng và file hopdong.txt'
 
@@ -462,7 +441,7 @@ class QuanLyHopDong:
         if self.ql_kol.tim_theo_ma(ma_kol) is None:
             raise ValueError("KOL có mã " + ma_kol + " không tồn tại.")
 
-    # ---------------- T05 - Đọc/ghi hopdong.txt | Diệp ----------------
+    # T05 - Đọc và ghi hopdong.txt | Diệp
     def doc_file(self):
         """Đọc file, bỏ qua dòng lỗi. Trả về danh sách thông báo lỗi (rỗng nếu không có lỗi)."""
         self.danh_sach = []
@@ -510,7 +489,7 @@ class QuanLyHopDong:
         except OSError:
             raise ValueError("Không thể ghi file " + os.path.basename(self.ten_file) + ".")
 
-    # ---------------- T07 - CRUD hợp đồng | Diệp ----------------
+    # T07 - CRUD hợp đồng | Diệp
     def tim_theo_ma(self, ma_hd):
         vi_tri = linear_search(self.danh_sach, chuan_hoa_ma(ma_hd), "ma_hd")
         if vi_tri == -1:
@@ -564,7 +543,7 @@ class QuanLyHopDong:
         insertion_sort(self.danh_sach, tieu_chi, giam_dan)
         return self.danh_sach
 
-    # ---------------- T10 - ROI, CPA, Engagement và thống kê | Diệp ----------------
+    # T10 - ROI, CPA, Engagement và thống kê | Diệp
     def engagement_cua(self, hop_dong):
         kol = self.ql_kol.tim_theo_ma(hop_dong.ma_kol)
         if kol is None:
@@ -621,7 +600,7 @@ class QuanLyHopDong:
             ket_qua["engagement_trung_binh"] = None
         return ket_qua
 
-    # ---------------- T12 - Cảnh báo hợp đồng có ROI âm | Diệp ----------------
+    # T12 - Cảnh báo hợp đồng có ROI âm | Diệp
     def hop_dong_lo(self):
         ket_qua = []
         for hd in self.danh_sach:
@@ -630,9 +609,7 @@ class QuanLyHopDong:
         return ket_qua
 
 
-# ============================================================
-# T17 - Chuẩn hóa câu tiếng Việt (bỏ dấu) và đọc số tiền | Đạt
-# ============================================================
+# T17 - Chuẩn hóa tiếng Việt và đọc số tiền | Đạt
 CHU_CO_DAU = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"
 CHU_KHONG_DAU = "a" * 17 + "e" * 11 + "i" * 5 + "o" * 17 + "u" * 11 + "y" * 5 + "d"
 
@@ -667,7 +644,6 @@ def doc_so_tien(cac_tu):
         if tu == "" or not tu[0].isdigit():
             continue
 
-        # Đơn vị viết tách rời: "3 triệu", "500 nghìn"
         if he_so == 1 and i + 1 < len(cac_tu):
             tu_sau = cac_tu[i + 1]
             if tu_sau == "trieu" or tu_sau == "tr" or tu_sau == "cu":
@@ -675,7 +651,6 @@ def doc_so_tien(cac_tu):
             elif tu_sau == "nghin" or tu_sau == "ngan" or tu_sau == "k":
                 he_so = 1000
 
-        # Phân biệt dấu ngăn cách hàng nghìn (3.000.000) và số thập phân (2,5)
         cac_phan = tu.replace(",", ".").split(".")
         la_hang_nghin = len(cac_phan) > 1
         for phan in cac_phan[1:]:
@@ -692,16 +667,13 @@ def doc_so_tien(cac_tu):
     return None
 
 
-# ============================================================
-# T18 - Chuẩn bị câu để đọc bằng giọng tiếng Việt | Diệp
-# ============================================================
+# T18 - Chuẩn bị câu đọc tiếng Việt | Diệp
 def chuan_bi_cau_noi(cau):
     cau = cau.replace("KOL/KOC", "người ảnh hưởng và người sáng tạo nội dung")
     cau = cau.replace("KOL", "người ảnh hưởng")
     cau = cau.replace("KOC", "người sáng tạo nội dung")
     cau = cau.replace("ROI", "tỷ suất hoàn vốn")
     cau = cau.replace("CPA", "chi phí mỗi đơn")
-    # Chỉ đổi chữ "đ" đứng sau số tiền (tránh đổi nhầm chữ "đồng" trong "hợp đồng")
     for dau in [",", ".", ";", ")"]:
         cau = cau.replace(" đ" + dau, " đồng" + dau)
     if cau.endswith(" đ"):
@@ -720,19 +692,17 @@ def phat_file_am_thanh(ten_file):
         os.system('xdg-open "' + ten_file + '"')
 
 
-# ============================================================
-# T17/T18 - Lớp TroLyAo: xử lý lệnh, nghe và nói | Đạt / Diệp
-# ============================================================
+# T17/T18 - Lớp TroLyAo | Đạt / Diệp
 class TroLyAo:
     'Trợ lý ảo nhận lệnh bằng văn bản hoặc giọng nói'
-    so_lan_noi = 0    # T18: đếm số lần phát âm, dùng đặt tên file mp3
+    so_lan_noi = 0    # T18 - Bộ đếm lượt phát âm | Diệp
 
     def __init__(self, ql_kol, ql_hop_dong):
         self.ql_kol = ql_kol
         self.ql_hop_dong = ql_hop_dong
         self.cau_tra_loi_cuoi = ""
 
-    # ---------------- T17 - Xử lý lệnh NLP (dựa trên từ khóa) | Đạt ----------------
+    # T17 - Xử lý lệnh NLP | Đạt
     def xu_ly_lenh(self, cau_lenh):
         tra_loi = self.phan_tich_lenh(cau_lenh)
         self.cau_tra_loi_cuoi = tra_loi
@@ -748,22 +718,22 @@ class TroLyAo:
         cac_tu = cau.split()
         cau = " " + " ".join(cac_tu) + " "
 
-        # Lệnh 1: Cảnh báo hợp đồng lỗ
+        # T17 - Lệnh cảnh báo hợp đồng lỗ | Đạt
         if ("lo" in cac_tu or " roi am " in cau) and (" hop dong " in cau or " chien dich " in cau or "roi" in cac_tu):
             return self.lenh_hop_dong_lo()
-        # Lệnh 2: Gợi ý KOL theo ngân sách
+        # T17 - Lệnh gợi ý theo ngân sách | Đạt
         if " goi y " in cau or " de xuat " in cau or " ngan sach " in cau:
             return self.lenh_goi_y(cac_tu, cau)
-        # Lệnh 3: Thống kê tổng quan
+        # T17 - Lệnh thống kê tổng quan | Đạt
         if " thong ke " in cau or " tong quan " in cau or " doanh thu " in cau or " roi tong " in cau:
             return self.lenh_thong_ke()
-        # Lệnh 4: Xếp hạng KOL theo ROI
+        # T17 - Lệnh xếp hạng theo ROI | Đạt
         if " xep hang " in cau or " top " in cau or " hieu qua nhat " in cau or " tot nhat " in cau:
             return self.lenh_xep_hang()
-        # Lệnh 5: Tìm KOL/KOC
+        # T17 - Lệnh tìm KOL/KOC | Đạt
         if "tim" in cac_tu or " tra cuu " in cau or " thong tin " in cau:
             return self.lenh_tim_kol(cac_tu)
-        # Chào hỏi, hướng dẫn
+        # T17 - Chào hỏi và hướng dẫn | Đạt
         if " xin chao " in cau or " chao " in cau or " hello " in cau or " huong dan " in cau:
             return ("Xin chào! Tôi có thể: tìm KOL, gợi ý KOL theo ngân sách, "
                     "cảnh báo hợp đồng lỗ, thống kê, xếp hạng KOL theo ROI.")
@@ -863,7 +833,7 @@ class TroLyAo:
                 ket_qua.append(kol)
         return ket_qua
 
-    # ---------------- T18 - Speech to Text | Diệp ----------------
+    # T18 - Speech to Text | Diệp
     def nghe(self):
         """Ghi âm từ micro và chuyển thành văn bản tiếng Việt."""
         try:
@@ -888,7 +858,7 @@ class TroLyAo:
         except speech_recognition.RequestError:
             raise ValueError("Lỗi kết nối dịch vụ nhận dạng giọng nói (cần Internet).")
 
-    # ---------------- T18 - Text to Speech | Diệp ----------------
+    # T18 - Text to Speech | Diệp
     def noi(self, noi_dung):
         """Đọc câu trả lời bằng gTTS (cần Internet). Nếu lỗi thì thử pyttsx3 (không cần Internet)."""
         if noi_dung.strip() == "":
@@ -912,13 +882,11 @@ class TroLyAo:
                 raise ValueError("Không phát được giọng nói. Kiểm tra Internet hoặc cài: pip install gTTS")
 
 
-# ============================================================
-# T00/T13/T14/T15/T16 - Lớp GiaoDien (Tkinter) | Đạt / Diệp
-# ============================================================
+# T00/T13/T14/T15/T16 - Lớp GiaoDien | Đạt / Diệp
 class GiaoDien:
     'Giao diện chính của chương trình'
 
-    # ---------------- T00 - Khung cửa sổ và khu vực kết quả | Đạt ----------------
+    # T00 - Khung cửa sổ và vùng kết quả | Đạt
     def __init__(self, window, ql_kol, ql_hop_dong, tro_ly):
         self.window = window
         self.ql_kol = ql_kol
@@ -933,13 +901,13 @@ class GiaoDien:
         self.txt_ket_qua = tk.Text(window, font=("Courier New", 10), wrap="word", relief="solid", bd=1)
         self.txt_ket_qua.place(x=10, y=465, width=1160, height=305)
 
-        self.tao_khu_kol()          # T13 - Đạt
-        self.tao_khu_hop_dong()     # T14 - Diệp
-        self.tao_khu_phan_tich()    # T15 - Đạt
-        self.tao_khu_tro_ly()       # T16/T18 - Diệp
+        self.tao_khu_kol()          # T13 - Giao diện KOL/KOC | Đạt
+        self.tao_khu_hop_dong()     # T14 - Giao diện hợp đồng | Diệp
+        self.tao_khu_phan_tich()    # T15 - Giao diện phân tích | Đạt
+        self.tao_khu_tro_ly()       # T16/T18 - Giao diện trợ lý ảo và giọng nói | Diệp
         self.hien_thi_kol()
 
-    # ---------------- Hàm hỗ trợ giao diện | Đạt ----------------
+    # T00 - Hàm hỗ trợ giao diện | Đạt
     def tao_tieu_de(self, noi_dung, x, y, rong):
         tk.Label(self.window, text=noi_dung, font=("Arial", 11, "bold"), anchor="w").place(
             x=x, y=y, width=rong, height=26)
@@ -967,9 +935,7 @@ class GiaoDien:
     def bao_loi(self, loi):
         messagebox.showerror("Lỗi dữ liệu", str(loi))
 
-    # ============================================================
     # T13 - Giao diện quản lý KOL/KOC | Đạt
-    # ============================================================
     def tao_khu_kol(self):
         self.tao_tieu_de("THÔNG TIN KOL/KOC", 10, 8, 300)
         self.txt_ma_kol = self.tao_o_nhap("Mã KOL:", 10, 40)
@@ -1088,9 +1054,7 @@ class GiaoDien:
         self.dat(self.txt_loai, "KOL")
         self.dat(self.txt_nen_tang, "TikTok")
 
-    # ============================================================
-    # T14 - Giao diện quản lý hợp đồng (kèm thống kê T10, cảnh báo T12) | Diệp
-    # ============================================================
+    # T14 - Giao diện quản lý hợp đồng | Diệp
     def tao_khu_hop_dong(self):
         self.tao_tieu_de("THÔNG TIN HỢP ĐỒNG", 330, 8, 300)
         self.txt_ma_hd = self.tao_o_nhap("Mã hợp đồng:", 330, 40)
@@ -1107,7 +1071,7 @@ class GiaoDien:
         self.tao_nut("Xem chi tiết theo mã", self.xem_chi_tiet_hop_dong, 330, 305, 145)
         self.tao_nut("Xóa trắng form", self.xoa_trang_form_hop_dong, 480, 305, 145)
 
-        # Các nút về hợp đồng trong khu phân tích
+        # T14 - Nút phân tích hợp đồng | Diệp
         self.tao_nut("Tìm hợp đồng", self.tim_hop_dong, 780, 75, 120)
         self.tao_nut("Danh sách HĐ", self.hien_thi_hop_dong, 1040, 75, 120)
         self.tao_nut("HĐ theo ROI", self.sap_xep_hop_dong_roi, 910, 110, 120)
@@ -1237,7 +1201,7 @@ class GiaoDien:
         self.ql_hop_dong.sap_xep("roi", True)
         self.hien_thi(self.bang_hop_dong(self.ql_hop_dong.danh_sach, "HỢP ĐỒNG THEO ROI GIẢM DẦN (Insertion Sort)"))
 
-    # T10 - Thống kê trên giao diện | Diệp
+    # T10 - Giao diện thống kê | Diệp
     def thong_ke(self):
         tk_so = self.ql_hop_dong.thong_ke()
         cpa = tk_so["cpa_trung_binh"]
@@ -1264,7 +1228,7 @@ class GiaoDien:
                     + " | Macro " + str(dem_hang["Macro"]) + " | Mega " + str(dem_hang["Mega"]))
         self.hien_thi("\n".join(dong))
 
-    # T12 - Cảnh báo hợp đồng ROI âm trên giao diện | Diệp
+    # T12 - Giao diện cảnh báo hợp đồng lỗ | Diệp
     def canh_bao_lo(self):
         ds_lo = self.ql_hop_dong.hop_dong_lo()
         if len(ds_lo) == 0:
@@ -1273,9 +1237,7 @@ class GiaoDien:
         self.hien_thi(self.bang_hop_dong(ds_lo, "CẢNH BÁO: " + str(len(ds_lo)) + " HỢP ĐỒNG CÓ ROI ÂM"))
         messagebox.showwarning("Cảnh báo", "Có " + str(len(ds_lo)) + " hợp đồng đang lỗ!")
 
-    # ============================================================
     # T15 - Giao diện tìm kiếm, sắp xếp, xếp hạng và gợi ý | Đạt
-    # ============================================================
     def tao_khu_phan_tich(self):
         self.tao_tieu_de("TÌM KIẾM - SẮP XẾP - PHÂN TÍCH", 650, 8, 500)
         self.txt_tu_khoa = self.tao_o_nhap("Từ khóa:", 650, 40, 85, 145)
@@ -1336,9 +1298,7 @@ class GiaoDien:
         if len(ket_qua) == 0:
             messagebox.showinfo("Gợi ý", "Không có KOL/KOC phù hợp với ngân sách.")
 
-    # ============================================================
     # T16/T18 - Giao diện trợ lý ảo và tích hợp giọng nói | Diệp
-    # ============================================================
     def tao_khu_tro_ly(self):
         self.tao_tieu_de("TRỢ LÝ ẢO", 10, 345, 100)
         tk.Label(self.window, text="Ví dụ: tìm KOL Linh Beauty | gợi ý TikTok 5 triệu | hợp đồng nào lỗ | thống kê | xếp hạng KOL",
@@ -1387,9 +1347,7 @@ class GiaoDien:
         self.lbl_trang_thai.config(text="Đã đọc xong.")
 
 
-# ============================================================
-# T00/T16 - Hàm main: khởi động hệ thống | Đạt / Diệp
-# ============================================================
+# T00/T16 - Khởi động hệ thống | Đạt / Diệp
 def main():
     thong_bao = []
     da_tao = tao_du_lieu_mau()
