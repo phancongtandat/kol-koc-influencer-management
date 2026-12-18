@@ -217,7 +217,7 @@ Kiểm thử tự động không cần giao diện, micro hay Internet. Danh sá
 | T17 | Xử lý tối thiểu 3 loại lệnh NLP | Đạt | Diệp |
 | T18 | Speech-to-Text, Text-to-Speech và tích hợp giọng nói tiếng Việt | Diệp | Đạt |
 | T19 | Thiết kế các trường hợp kiểm thử | Đạt | Diệp |
-| T20 | Chạy kiểm thử và ghi nhận kết quả | Diệp | Đạt |
+| T20 | Chạy kiểm thử và ghi nhận kết quả | Đạt | Diệp |
 
 ## 6. Kiểm thử và lưu ý
 
