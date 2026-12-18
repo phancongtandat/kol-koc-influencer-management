@@ -3,8 +3,8 @@ Tiểu luận cuối kỳ - Cấu trúc và Cơ sở dữ liệu
 Giảng viên hướng dẫn: ThS. Hồ Thị Thanh Tuyến
 
 Phân công (theo README của nhóm):
-- Tấn Đạt : T00, T02, T04, T06, T08, T11, T13, T15, T17, T19
-- Tiểu Diệp: T01, T03, T05, T07, T09, T10, T12, T14, T16, T18, T20
+- Tấn Đạt : T00, T02, T04, T06, T08, T11, T13, T15, T17, T19, T20
+- Tiểu Diệp: T01, T03, T05, T07, T09, T10, T12, T14, T16, T18
 
 Cách chạy:
 - Mở giao diện : python main.py
